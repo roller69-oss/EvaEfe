@@ -110,4 +110,5 @@ npm run dev              # http://localhost:5173
 - [x] Mapa de evaluación por curso y contenidos previstos (supabase/10_previstos.sql)
 - [x] Nota directa sin abrir la tarjeta, nombres largos visibles en el móvil y menú «Cursos y grupos» en la cabecera
 - [x] Test físicos con baremos de 1.º ESO a 1.º Bach (src/lib/baremos.js), chico/chica en la ficha del alumno, exento por prueba (supabase/11_test_fisicos.sql)
+- [x] Fichas de test físicos para imprimir o guardar en PDF: una por alumno con su nombre y grupo, de los grupos que se elijan (Curso → contenido de test → Fichas para imprimir)
 - [ ] Estadísticas por grupo y curso

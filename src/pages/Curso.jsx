@@ -448,6 +448,7 @@ function ConfigTest({ c, guardar }) {
         </select>
       </label>
       {!cfg.baremo && <p className="small atencion" style={{ margin: 0 }}>Sin baremo no se puede calcular la nota.</p>}
+      <div><Link className="btn sm" to={`/curso/${c.curso_id}/fichas/${c.id}`}>Fichas para imprimir (PDF)</Link></div>
       <div className="pruebas-test" role="group" aria-label="Pruebas que se hacen">
         {PRUEBAS.map(p => (
           <label key={p.id} className="check pequeno">
