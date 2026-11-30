@@ -3,6 +3,7 @@ import { notaContenido, detalleRubrica, derechoRepetir, repeticion, asistenciaEx
 import { BotonBorrar, CampoEditable, NombreLista, numero } from "../../components/ui.jsx";
 import Diario from "./Diario.jsx";
 import ImportarNotas from "./ImportarNotas.jsx";
+import TestFisicos from "./TestFisicos.jsx";
 import { colorDe, varColor } from "../../lib/colores.js";
 
 const ESTADOS = [["normal", "Normal"], ["compensatorio", "Trabajo"], ["exento", "Exento"], ["np", "NP"]];
@@ -63,8 +64,8 @@ export default function PonerNotas({ g }) {
       {cont && (
         <div className={`terminar ${cont.terminado ? "hecho" : ""}`}>
           <span>{cont.terminado
-            ? <><b>Terminado</b> en este grupo: quien no tenga nota cuenta 0.</>
-            : <><b>En curso:</b> quien aún no tiene nota no cuenta en la media.</>}</span>
+            ? (cont.tipo === "test" ? <><b>Terminado</b> en este grupo: las pruebas sin hacer (y no exentas) cuentan 0.</> : <><b>Terminado</b> en este grupo: quien no tenga nota cuenta 0.</>)
+            : (cont.tipo === "test" ? <><b>En curso:</b> las pruebas sin hacer aún no cuentan en la media.</> : <><b>En curso:</b> quien aún no tiene nota no cuenta en la media.</>)}</span>
           <span className="espacio" />
           <button type="button" className={`btn sm ${cont.terminado ? "fantasma" : "primario"}`} onClick={() => g.alternarTerminado(cont.id)}>
             {cont.terminado ? "Reabrir" : "Dar por terminado"}
@@ -72,7 +73,7 @@ export default function PonerNotas({ g }) {
         </div>
       )}
 
-      {cont && cont.tipo !== "diario" && <PasarLista key={"pl" + cont.id} g={g} cont={cont} />}
+      {cont && cont.tipo !== "diario" && cont.tipo !== "test" && <PasarLista key={"pl" + cont.id} g={g} cont={cont} />}
 
       {cont?.tipo === "nota" && (importando
         ? <ImportarNotas key={"imp" + cont.id} g={g} cont={cont} onCerrar={() => setImportando(false)} />
@@ -80,7 +81,9 @@ export default function PonerNotas({ g }) {
 
       {cont?.tipo === "diario" && <Diario key={cont.id} g={g} cont={cont} />}
 
-      {cont && cont.tipo !== "diario" && (
+      {cont?.tipo === "test" && <TestFisicos key={cont.id} g={g} cont={cont} />}
+
+      {cont && cont.tipo !== "diario" && cont.tipo !== "test" && (
         <>
           <div className="fila small">
             <span className="muted">{cont.tipo === "nota" ? "Nota directa de 0 a 10" : `Rúbrica de ${cont.items.length} ítems, de 0 a ${fmt(Number(cont.escala_max), 0)}`}</span>

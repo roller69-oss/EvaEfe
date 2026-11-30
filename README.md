@@ -83,6 +83,7 @@ npm run dev              # http://localhost:5173
 | Nota directa | el número de 0 a 10 |
 | Trabajo compensatorio | su nota sustituye a la del contenido y queda registrado con motivo y descripción |
 | Exento | el contenido no cuenta y su peso se reparte entre los demás |
+| Test físicos | cada prueba de 0 a 10 con el baremo del curso elegido (columna chico/chica), interpolando entre notas; nota = media de las pruebas no exentas; vacías no cuentan hasta dar el test por terminado (entonces 0); nota a mano por prueba o del test entero |
 | NP | cuenta como 0 |
 | Nota de evaluación | contenidos de esa evaluación × su peso (en proporción, no hace falta que sumen 100) |
 | Nota final | media de las notas **reales** de las evaluaciones |
@@ -108,4 +109,5 @@ npm run dev              # http://localhost:5173
 - [x] Diario: días sin cara = 0 opcional, mínimo de asistencia opcional, falta justificada J (supabase/09_diario_opciones.sql)
 - [x] Mapa de evaluación por curso y contenidos previstos (supabase/10_previstos.sql)
 - [x] Nota directa sin abrir la tarjeta, nombres largos visibles en el móvil y menú «Cursos y grupos» en la cabecera
+- [x] Test físicos con baremos de 1.º ESO a 1.º Bach (src/lib/baremos.js), chico/chica en la ficha del alumno, exento por prueba (supabase/11_test_fisicos.sql)
 - [ ] Estadísticas por grupo y curso

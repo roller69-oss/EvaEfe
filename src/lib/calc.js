@@ -1,4 +1,5 @@
 // Cálculo de notas de EvaEfe. Sin dependencias: se puede probar con node.
+import { BAREMOS, PRUEBA, PRUEBAS } from "./baremos.js";
 
 const EPS = 1e-9;
 
@@ -38,8 +39,9 @@ export function detalleRubrica(items, valores, escalaMax = 5) {
  */
 export function notaContenido(contenido, calif) {
   const r = notaContenidoBase(contenido, calif);
-  // Contenido dado por terminado en el grupo: quien no tenga nota cuenta 0 (salvo exentos)
-  if (contenido.terminado && !r.cuenta && r.estado !== "exento") return { ...r, nota: 0, cuenta: true, ceroAuto: true };
+  // Contenido dado por terminado en el grupo: quien no tenga nota cuenta 0 (salvo exentos).
+  // El test aplica esta regla prueba a prueba (ver notaTest), así que aquí no se toca.
+  if (contenido.terminado && !r.cuenta && r.estado !== "exento" && !(contenido.tipo === "test" && r.estado === "normal")) return { ...r, nota: 0, cuenta: true, ceroAuto: true };
   return r;
 }
 
@@ -52,6 +54,7 @@ function notaContenidoBase(contenido, calif) {
     return n == null ? { nota: null, cuenta: false, estado } : { nota: Number(n), cuenta: true, estado };
   }
   if (contenido.tipo === "diario") return { ...notaDiario(contenido, calif), estado };
+  if (contenido.tipo === "test") return { ...notaTest(contenido, calif), estado };
   const notas = notasIntentos(contenido, calif);
   const { nota, elegido, manual } = notaQueCuenta(contenido, calif, notas);
   return { nota, cuenta: nota != null, estado, intentos: notas, elegido, manual, repitio: notas.length > 1 && notas.slice(1).some(x => x != null) };
@@ -146,6 +149,69 @@ export function notaDiario(contenido, calif) {
   const usarMinimo = contenido.usar_minimo !== false;
   if (usarMinimo && !excepcion && asistencia + 1e-9 < Number(contenido.min_asistencia ?? 80)) return { ...base, nota: 0, cuenta: true, debeTrabajo: true };
   return { ...base, nota: media, cuenta: media != null };
+}
+
+/* ---------- Test físicos ---------- */
+
+/** Configuración de un contenido test: baremo elegido y pruebas que se hacen (por defecto, todas). */
+export function configTest(contenido) {
+  const t = contenido?.test || {};
+  const pruebas = Array.isArray(t.pruebas) && t.pruebas.length ? PRUEBAS.filter(p => t.pruebas.includes(p.id)).map(p => p.id) : PRUEBAS.map(p => p.id);
+  return { baremo: BAREMOS[t.baremo] ? t.baremo : null, pruebas };
+}
+
+/**
+ * Nota de 0 a 10 de un resultado según el baremo, interpolando entre notas.
+ * Por debajo del valor del 0 → 0; por encima del valor del 10 → 10. En velocidad, menos es mejor.
+ * Null si falta el baremo, el sexo o el resultado.
+ */
+export function notaBaremo(baremo, sexo, prueba, resultado) {
+  const tabla = BAREMOS[baremo]?.[sexo]?.[prueba];
+  if (!tabla || resultado == null || resultado === "" || Number.isNaN(Number(resultado))) return null;
+  const s = PRUEBA[prueba]?.menosEsMejor ? -1 : 1;
+  const x = s * Number(resultado);
+  const v = tabla.map(n => s * n);
+  if (x <= v[0] + EPS) return 0;
+  if (x >= v[10] - EPS) return 10;
+  for (let i = 0; i < 10; i++) {
+    if (x < v[i + 1]) return i + (x - v[i]) / (v[i + 1] - v[i]);
+  }
+  return 10;
+}
+
+/**
+ * Test físicos: media de las pruebas no exentas.
+ * Resultado de cada prueba en calif.valores[prueba] ("EX" = exento); nota a mano en calif.extra.ajustes_prueba[prueba].
+ * Mientras el test está abierto, las pruebas vacías no cuentan; terminado, cuentan 0.
+ * calif.nota = nota del test entero puesta a mano (manda sobre la media).
+ * contenido.sexos = {alumno_id: "chico"|"chica"} de este grupo (lo añade useGrupo).
+ */
+export function notaTest(contenido, calif) {
+  const { baremo, pruebas } = configTest(contenido);
+  const sexo = calif?.alumno_id ? contenido.sexos?.[calif.alumno_id] ?? null : null;
+  const vals = calif?.valores || {};
+  const aj = calif?.extra?.ajustes_prueba || {};
+  let sinSexo = false, pruebasCero = 0;
+  const detalle = pruebas.map(id => {
+    const res = vals[id];
+    if (res === "EX") return { id, exenta: true, resultado: null, auto: null, nota: null, manual: false };
+    const tiene = res != null && res !== "";
+    const auto = tiene ? notaBaremo(baremo, sexo, id, res) : null;
+    const manual = aj[id] != null && aj[id] !== "";
+    let nota = manual ? Number(aj[id]) : auto;
+    let cero = false;
+    if (nota == null && tiene) sinSexo = sinSexo || !sexo; // hay resultado pero no se puede baremar
+    else if (nota == null && contenido.terminado) { nota = 0; cero = true; pruebasCero++; }
+    return { id, exenta: false, resultado: tiene ? Number(res) : null, auto, nota, manual, ceroAuto: cero };
+  });
+  const validas = detalle.filter(d => !d.exenta && d.nota != null);
+  const media = validas.length ? validas.reduce((a, d) => a + d.nota, 0) / validas.length : null;
+  const todasExentas = detalle.length > 0 && detalle.every(d => d.exenta);
+  const base = { detalle, media, sinSexo, sinBaremo: !baremo, todasExentas, sexo, pruebasCero };
+  if (calif?.nota != null && calif.nota !== "") return { ...base, nota: Number(calif.nota), cuenta: true, manual: true };
+  // Hay resultados que no se pueden baremar (falta chico/chica): sin nota hasta que se indique
+  if (sinSexo) return { ...base, nota: null, cuenta: false, manual: false };
+  return { ...base, nota: media, cuenta: media != null, manual: false };
 }
 
 /** Nota de una evaluación: contenidos de esa evaluación ponderados por su peso (se reparten los que no cuentan). */

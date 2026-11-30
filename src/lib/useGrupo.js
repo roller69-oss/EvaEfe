@@ -17,7 +17,21 @@ export function useGrupo(id) {
 
   useEffect(() => { cargar(); }, [cargar]);
 
-  const setAlumnos = fn => setD(x => ({ ...x, alumnos: typeof fn === "function" ? fn(x.alumnos) : fn }));
+  // Al cambiar alumnos se recalcula el sexo de cada uno en los test físicos
+  const setAlumnos = fn => setD(x => {
+    const alumnos = typeof fn === "function" ? fn(x.alumnos) : fn;
+    return { ...x, alumnos, contenidos: conSexos(x.contenidos, alumnos) };
+  });
+
+  /** Cambia datos de un alumno (p. ej. el sexo desde los test). */
+  const guardarAlumno = useCallback(async (alumnoId, cambios) => {
+    try {
+      await q(supabase.from("alumnos").update(cambios).eq("id", alumnoId));
+      setAlumnos(as => as.map(a => (a.id === alumnoId ? { ...a, ...cambios } : a)));
+    } catch (e) {
+      setError(/sexo|schema cache|column/i.test(e?.message || "") ? "Falta ejecutar supabase/11_test_fisicos.sql en Supabase." : mensajeError(e));
+    }
+  }, []);
 
   /** Cambia una calificación al instante en pantalla y la guarda en Supabase agrupando toques rápidos. */
   const guardarCalif = useCallback((alumnoId, contenidoId, cambios) => {
@@ -105,7 +119,7 @@ export function useGrupo(id) {
     return () => window.removeEventListener("beforeunload", h);
   }, []);
 
-  return { d, error, setError, cargar, setAlumnos, guardarCalif, guardarAjuste, guardando, crearSesion, borrarSesion, alternarTerminado };
+  return { d, error, setError, cargar, setAlumnos, guardarAlumno, guardarCalif, guardarAjuste, guardando, crearSesion, borrarSesion, alternarTerminado };
 }
 
 /** Carga todo lo de un grupo (también lo usa la revisión con Raíces). Lanza el error de Supabase. */
@@ -139,13 +153,19 @@ export async function cargarDatosGrupo(id) {
   // Días del diario de este grupo (vacío si aún no se ejecutó 03_diario.sql)
   const { data: sesiones } = await supabase.from("sesiones_diario").select("id, contenido_id, fecha").eq("grupo_id", id).order("fecha");
   const { data: todosGrupos } = await supabase.from("grupos").select("*");
-  return { grupo, todosGrupos: todosGrupos || [], curso: grupo.cursos, alumnos, contenidos: conTerminados(conSesiones(contenidos, sesiones || []), grupo.terminados), sesiones: sesiones || [], cal, aj, competencias: competencias || [], criterios: criterios || [] };
+  return { grupo, todosGrupos: todosGrupos || [], curso: grupo.cursos, alumnos, contenidos: conSexos(conTerminados(conSesiones(contenidos, sesiones || []), grupo.terminados), alumnos), sesiones: sesiones || [], cal, aj, competencias: competencias || [], criterios: criterios || [] };
 }
 
 /** Marca en cada contenido si está dado por terminado en este grupo. */
 function conTerminados(contenidos, terminados) {
   const t = terminados || {};
   return contenidos.map(c => ({ ...c, terminado: Boolean(t[c.id]) }));
+}
+
+/** Añade a cada test físico el sexo de los alumnos de este grupo: {alumno_id: "chico"|"chica"}. */
+function conSexos(contenidos, alumnos) {
+  const sexos = Object.fromEntries(alumnos.filter(a => a.sexo).map(a => [a.id, a.sexo]));
+  return contenidos.map(c => (c.tipo === "test" ? { ...c, sexos } : c));
 }
 
 /** Añade a cada contenido diario la lista ordenada de ids de sus días en este grupo. */

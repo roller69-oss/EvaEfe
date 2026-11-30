@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, q, mensajeError } from "../lib/supabase.js";
-import { fmt, repeticion } from "../lib/calc.js";
+import { fmt, repeticion, configTest } from "../lib/calc.js";
+import { BAREMOS, PRUEBAS } from "../lib/baremos.js";
 import { compararCodigo, enlaces } from "../lib/criterios.js";
 import { colorDe, colorGrupo, varColor, N_COLORES } from "../lib/colores.js";
 import MapaEvaluacion from "./MapaEvaluacion.jsx";
@@ -57,9 +58,14 @@ export default function Curso() {
   async function nuevoContenido(tipo) {
     try {
       const orden = contenidos.length;
-      const [c] = await q(supabase.from("contenidos").insert({ curso_id: id, evaluacion: ev, nombre: tipo === "nota" ? "Teórico" : tipo === "diario" ? "Trabajo diario" : "Nuevo contenido", tipo, peso: 0, orden }).select("*, items(*)"));
+      const nombre = { nota: "Teórico", diario: "Trabajo diario", test: ev === 1 ? "Test físicos inicial" : ev === 3 ? "Test físicos final" : "Test físicos" }[tipo] || "Nuevo contenido";
+      const fila = { curso_id: id, evaluacion: ev, nombre, tipo, peso: 0, orden };
+      if (tipo === "test") fila.test = { baremo: baremoDelCurso(curso) };
+      const [c] = await q(supabase.from("contenidos").insert(fila).select("*, items(*)"));
       setContenidos(cs => [...cs, c]); setAbierto(c.id);
-    } catch (e) { setError(mensajeError(e)); }
+    } catch (e) {
+      setError(tipo === "test" && /test|check|schema cache|column/i.test(e?.message || "") ? "Falta ejecutar supabase/11_test_fisicos.sql en Supabase." : mensajeError(e));
+    }
   }
 
   if (!curso) return <><Aviso error={error} /><Cargando /></>;
@@ -143,6 +149,7 @@ export default function Curso() {
           <button className="btn primario" onClick={() => nuevoContenido("rubrica")}>+ Rúbrica</button>
           <button className="btn" onClick={() => nuevoContenido("nota")}>+ Nota directa</button>
           <button className="btn" onClick={() => nuevoContenido("diario")}>+ Diario</button>
+          <button className="btn" onClick={() => nuevoContenido("test")}>+ Test físicos</button>
         </div>
         </>}
       </section>
@@ -228,7 +235,7 @@ function EditorContenido({ c, abierto, onAlternar, guardar, setCont, setError, o
       <button type="button" className="contenido-cab" onClick={onAlternar} aria-expanded={abierto}>
         <span className="muestra" aria-hidden="true" />
         <span className="nombre">{c.nombre}</span>
-        <span className="chip">{c.tipo === "nota" ? "Nota directa" : c.tipo === "diario" ? "Diario" : `Rúbrica · ${c.items.length} ítem${c.items.length === 1 ? "" : "s"}`}</span>
+        <span className="chip">{c.tipo === "nota" ? "Nota directa" : c.tipo === "diario" ? "Diario" : c.tipo === "test" ? `Test físicos${BAREMOS[c.test?.baremo] ? " · " + BAREMOS[c.test.baremo].nombre : ""}` : `Rúbrica · ${c.items.length} ítem${c.items.length === 1 ? "" : "s"}`}</span>
         {c.previsto && <span className="chip previsto-chip">Previsto</span>}
         <span className="peso">{fmt(Number(c.peso), 0)}%</span>
         <span className="flecha" aria-hidden="true">{abierto ? "▾" : "▸"}</span>
@@ -253,11 +260,14 @@ function EditorContenido({ c, abierto, onAlternar, guardar, setCont, setError, o
                 <option value="rubrica">Rúbrica con ítems</option>
                 <option value="nota">Nota directa (0–10)</option>
                 <option value="diario">Diario (caras 1–5 cada día)</option>
+                <option value="test">Test físicos (baremo)</option>
               </select>
             </label>
           </div>
 
-          {c.tipo !== "diario" && (() => {
+          {c.tipo === "test" && <ConfigTest c={c} guardar={guardar} />}
+
+          {c.tipo !== "diario" && c.tipo !== "test" && (() => {
             const rep = repeticion(c);
             const g2 = cambios => guardar({ repeticion: { ...rep, ...cambios } });
             return (
@@ -411,5 +421,45 @@ function EditorContenido({ c, abierto, onAlternar, guardar, setCont, setError, o
         </div>
       )}
     </article>
+  );
+}
+
+/** Baremo que se propone al crear un test: Bachillerato → 1.º Bach; si el nombre lleva 1–4 → ese curso de ESO. */
+function baremoDelCurso(curso) {
+  if (curso.etapa === "BACH" || /bach/i.test(curso.nombre)) return "1BACH";
+  const n = curso.nombre.match(/[1-4]/)?.[0];
+  return n ? `${n}ESO` : null;
+}
+
+function ConfigTest({ c, guardar }) {
+  const cfg = configTest(c);
+  const g2 = cambios => guardar({ test: { ...(c.test || {}), ...cambios } });
+  const alternar = id => {
+    const nuevas = cfg.pruebas.includes(id) ? cfg.pruebas.filter(x => x !== id) : [...cfg.pruebas, id];
+    if (nuevas.length) g2({ pruebas: nuevas });
+  };
+  return (
+    <div className="sub">
+      <h4>Test físicos</h4>
+      <label className="f">Baremo que se aplica
+        <select className="in" value={cfg.baremo || ""} onChange={e => g2({ baremo: e.target.value || null })}>
+          <option value="">— Elige un baremo —</option>
+          {Object.entries(BAREMOS).map(([k, b]) => <option key={k} value={k}>{b.nombre}</option>)}
+        </select>
+      </label>
+      {!cfg.baremo && <p className="small atencion" style={{ margin: 0 }}>Sin baremo no se puede calcular la nota.</p>}
+      <div className="pruebas-test" role="group" aria-label="Pruebas que se hacen">
+        {PRUEBAS.map(p => (
+          <label key={p.id} className="check pequeno">
+            <input type="checkbox" checked={cfg.pruebas.includes(p.id)} onChange={() => alternar(p.id)} /> {p.nombre}
+          </label>
+        ))}
+      </div>
+      <p className="pista" style={{ margin: 0 }}>
+        Cada prueba se puntúa de 0 a 10 con el baremo (columna de chicos o de chicas según la ficha del alumno), interpolando entre notas:
+        a mitad de camino entre el 6 y el 7 es un 6,5. Por debajo del 0 es 0 y por encima del 10 es 10; en velocidad, menos tiempo es más nota.
+        La nota del test es la media de las pruebas no exentas. Mientras el test está en curso, las pruebas sin hacer no cuentan; al darlo por terminado cuentan 0.
+      </p>
+    </div>
   );
 }

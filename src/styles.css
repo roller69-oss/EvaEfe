@@ -120,12 +120,12 @@ label.check input { width: 20px; height: 20px; accent-color: var(--azul); }
 
 /* Grupo */
 .alumnos { display: flex; flex-direction: column; }
-.alumno { display: grid; grid-template-columns: 26px minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--rejilla); }
+.alumno { display: grid; grid-template-columns: 26px minmax(0, 1.3fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--rejilla); }
 .alumno:last-child { border-bottom: 0; }
 .alumno .in { border-color: transparent; }
 .alumno .in:hover { border-color: var(--linea); }
 .alumno .in:not(.obs) { font-weight: 700; }
-@media (max-width: 560px) { .alumno { grid-template-columns: 24px minmax(0, 1fr) auto; } .alumno .obs { grid-column: 2 / 4; } }
+@media (max-width: 560px) { .alumno { grid-template-columns: 24px minmax(0, 1fr) auto auto; } .alumno .obs { grid-column: 2 / 5; order: 5; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -459,3 +459,43 @@ textarea.in.nombre-alumno:focus { background: var(--papel); }
 .hoja tr.rev-distinta td.rev-texto { color: var(--rojo); }
 .hoja tr.rev-revisar td.rev-texto { color: var(--ambar); }
 div.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); min-width: 0; }
+
+/* ---------- Test físicos ---------- */
+.chips-pruebas { flex: none; }
+.pruebas-test { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.sexo-botones { display: inline-flex; border: 1px solid var(--linea); border-radius: 8px; padding: 2px; background: var(--superficie); }
+.sexo-botones button { border: 0; background: none; padding: 4px 9px; border-radius: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 30px; }
+.sexo-botones button[aria-pressed="true"] { background: var(--azul-suave); color: var(--azul); }
+.sin-sexo { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--ambar-suave); border-radius: 10px; }
+.fila-sexo { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.fila-sexo .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-test { display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; }
+.fila-test { display: grid; grid-template-columns: minmax(0, 1fr) 96px 52px 40px 64px; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--rejilla); }
+.fila-test:last-child { border-bottom: 0; }
+.fila-test.abierta { background: var(--papel); }
+.fila-test > .muted.small { grid-column: 2 / 5; }
+.fila-test .quien { display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; background: none; padding: 4px 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.fila-test .quien .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sexo-mini { flex: none; font-size: 12px; font-weight: 800; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--rejilla); color: var(--muted); }
+.sexo-mini.falta { background: var(--ambar-suave); color: var(--ambar); }
+.res-rapido { font-family: var(--f-num); font-weight: 700; font-size: 16px; text-align: center; padding: 6px; }
+.res-rapido.mal { border-color: var(--rojo); background: var(--rojo-suave); }
+.nota-prueba { font-family: var(--f-num); font-weight: 700; font-size: 14px; text-align: center; color: var(--muted); }
+.nota-prueba.suspenso { color: var(--rojo); }
+.ex-texto { font-size: 12.5px; font-weight: 700; color: var(--ambar); text-align: center; }
+.btn-ex { border: 1px solid var(--linea); background: var(--papel); border-radius: 8px; font-size: 11.5px; font-weight: 800; color: var(--muted); cursor: pointer; min-height: 34px; padding: 0 4px; }
+.btn-ex[aria-pressed="true"] { background: var(--ambar-suave); border-color: var(--ambar); color: var(--ambar); }
+.fila-test .nota-chip { justify-self: end; font-size: 14px; }
+.detalle-test { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 8px 0 6px; }
+.detalle-test .estados { grid-template-columns: repeat(3, auto); }
+.tabla-pruebas { display: grid; grid-template-columns: minmax(0, 1fr) 90px 56px 74px 40px; gap: 6px; align-items: center; }
+.tabla-pruebas .cab { font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; }
+.tabla-pruebas .cab:first-child { text-align: left; }
+.fila-prueba { display: contents; }
+.fila-prueba .nombre-prueba { font-size: 13px; font-weight: 700; }
+.fila-prueba .in { background: var(--superficie); text-align: center; font-family: var(--f-num); min-height: 36px; padding: 4px 6px; }
+.enlace-alumno { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 480px) {
+  .fila-test { grid-template-columns: minmax(0, 1fr) 80px 44px 36px 56px; gap: 4px; padding: 6px 8px; }
+  .tabla-pruebas { grid-template-columns: minmax(0, 1fr) 72px 44px 60px 36px; }
+}

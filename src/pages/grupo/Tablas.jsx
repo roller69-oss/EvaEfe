@@ -4,6 +4,7 @@ import { EVALS, notasAlumno, resumen } from "../../lib/notasGrupo.js";
 import { numero } from "../../components/ui.jsx";
 import DiarioSeguimiento from "./DiarioSeguimiento.jsx";
 import { colorDe, varColor } from "../../lib/colores.js";
+import { PRUEBA } from "../../lib/baremos.js";
 
 const MARCA = { compensatorio: ["T", "Trabajo compensatorio"], exento: ["E", "Exento"], np: ["NP", "No presentado"] };
 
@@ -37,6 +38,11 @@ export default function Tablas({ g }) {
           if (ae === "falta") sit.push(`${c.nombre}: faltó al examen${fa}`);
           if (ae === "pendiente") sit.push(`${c.nombre}: vino, pendiente de evaluar${fa}`);
           if (r.repitio && (k?.estado ?? "normal") === "normal") sit.push(`${c.nombre}: ${textoIntentos(c, r)}`);
+          if (c.tipo === "test" && (k?.estado ?? "normal") === "normal") {
+            const t = textoTest(r);
+            if (t) sit.push(`${c.nombre}: ${t}`);
+            if (r.sinSexo) sit.push(`${c.nombre}: falta indicar chico o chica`);
+          }
           if (c.tipo === "diario" && k?.estado !== "compensatorio" && k?.estado !== "exento") {
             if (r.total) sit.push(`${c.nombre}: asistencia ${r.presentes}/${r.total}`);
             if (r.debeTrabajo) sit.push(`${c.nombre}: debe hacer trabajo`);
@@ -125,6 +131,8 @@ export default function Tablas({ g }) {
                               {asistenciaExamen(c, k) === "falta" && <sup className="marca np" title="Faltó al examen">F</sup>}
                               {r.repitio && (k?.estado ?? "normal") === "normal" && <sup className="marca rep" title={textoIntentos(c, r)}>R{r.manual ? "✎" : ""}</sup>}
                               {r.excepcion && k?.estado !== "compensatorio" && <sup className="marca exento">X</sup>}
+                              {c.tipo === "test" && r.manual && <sup className="marca rep" title="Nota del test puesta a mano">✎</sup>}
+                              {c.tipo === "test" && r.sinSexo && <sup className="marca pend" title="Falta indicar chico o chica">?</sup>}
                               {c.tipo === "diario" && r.total > 0 && k?.estado !== "compensatorio" && k?.estado !== "exento" && <span className="asist">{r.presentes}/{r.total}</span>}
                             </td>
                           );
@@ -174,4 +182,15 @@ function Boletin({ f, onGuardar }) {
       {f.boletin ?? "—"}{f.ajustada && <span className="lapiz" aria-label="cambiada a mano">✎</span>}
     </button>
   );
+}
+
+/** Texto para el Excel: "Salto 167 → 6,50 · Pitidos 5,5 → 8,14 · Core exento". */
+function textoTest(r) {
+  return (r.detalle || []).map(d => {
+    const n = PRUEBA[d.id]?.corto || d.id;
+    if (d.exenta) return `${n} exento`;
+    if (d.nota == null) return null;
+    const res = d.resultado == null ? (d.ceroAuto ? "sin hacer" : "") : String(d.resultado).replace(".", ",");
+    return `${n} ${res} → ${fmt(d.nota)}${d.manual ? " (a mano)" : ""}`;
+  }).filter(Boolean).join(" · ") + (r.manual ? ` · nota del test a mano (media ${fmt(r.media)})` : "");
 }
