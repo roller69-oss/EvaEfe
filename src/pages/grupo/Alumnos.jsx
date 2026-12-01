@@ -3,12 +3,24 @@ import { supabase, q, mensajeError } from "../../lib/supabase.js";
 import { BotonBorrar, CampoEditable, TextoEditable } from "../../components/ui.jsx";
 import { leerListado, nombresDeColumna, normalizar } from "../../lib/importar.js";
 import { SexoBotones } from "./TestFisicos.jsx";
+import { adivinarSexo } from "../../lib/sexoNombre.js";
 
 export default function Alumnos({ g }) {
   const { alumnos, grupo } = g.d;
   const [nuevo, setNuevo] = useState("");
   const [lista, setLista] = useState("");
   const [ok, setOk] = useState("");
+  const [sugeridos, setSugeridos] = useState(() => new Set());
+  const sinSexo = alumnos.filter(a => !a.sexo);
+
+  // Marca chico/chica por el nombre solo a quien no lo tiene; los dudosos se quedan sin marcar
+  async function adivinarTodos() {
+    const propuestas = sinSexo.map(a => [a, adivinarSexo(a.nombre)]).filter(([, s]) => s);
+    await Promise.all(propuestas.map(([a, s]) => g.guardarAlumno(a.id, { sexo: s })));
+    setSugeridos(x => new Set([...x, ...propuestas.map(([a]) => a.id)]));
+    const dudosos = sinSexo.length - propuestas.length;
+    setOk(`${propuestas.length} marcados según el nombre (llevan la etiqueta «según el nombre»: revísalos).${dudosos ? ` ${dudosos} sin marcar porque el nombre es dudoso.` : ""}`);
+  }
 
   async function anadir(nombres) {
     const base = alumnos.reduce((m, a) => Math.max(m, a.orden), -1) + 1;
@@ -39,6 +51,7 @@ export default function Alumnos({ g }) {
         <div className="fila">
           <h3>Alumnos <span className="muted">· {alumnos.length}</span></h3>
           <span className="espacio" />
+          {sinSexo.length > 0 && <button className="btn sm" onClick={adivinarTodos} title="Solo a quien aún no tiene chico o chica">Poner chico/chica según el nombre ({sinSexo.length})</button>}
           {alumnos.length > 1 && <button className="btn sm" onClick={ordenarAZ}>Ordenar A–Z</button>}
         </div>
         {ok && <p className="ok small" style={{ margin: 0 }}>{ok}</p>}
@@ -50,7 +63,10 @@ export default function Alumnos({ g }) {
               <span className="num">{i + 1}</span>
               <TextoEditable valor={a.nombre} className="in texto-largo nombre-alumno" aria-label="Nombre" onGuardar={v => guardar(a, { nombre: v.replace(/\s+/g, " ").trim() || a.nombre })} />
               <CampoEditable valor={a.observaciones} className="in obs" placeholder="Observaciones" aria-label="Observaciones" onGuardar={v => guardar(a, { observaciones: v.trim() })} />
-              <SexoBotones sexo={a.sexo} nombre={a.nombre} onCambiar={s => g.guardarAlumno(a.id, { sexo: s })} />
+              <div className="sexo-con-aviso">
+                <SexoBotones sexo={a.sexo} nombre={a.nombre} onCambiar={s => { g.guardarAlumno(a.id, { sexo: s }); setSugeridos(x => { const n = new Set(x); n.delete(a.id); return n; }); }} />
+                {sugeridos.has(a.id) && a.sexo && <span className="sugerido" title="Puesto automáticamente: cámbialo si no es correcto">según el nombre</span>}
+              </div>
               <label className={`check pequeno exenta-materia ${a.exenta_materia ? "activa" : ""}`} title="Exento/a de Educación Física todo el curso: sin nota y fuera de medias">
                 <input type="checkbox" checked={Boolean(a.exenta_materia)} onChange={e => g.guardarAlumno(a.id, { exenta_materia: e.target.checked })} /> Exenta de la asignatura
               </label>

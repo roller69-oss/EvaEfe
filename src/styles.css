@@ -613,3 +613,5 @@ div.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-w
 .exentos-materia { margin: 0; }
 .hoja tr.fila-exenta td { font-style: italic; text-align: left; }
 .inf-tabla td.exenta { font-style: italic; color: var(--gris); text-align: left; }
+.sexo-con-aviso { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sugerido { font-size: 10.5px; font-weight: 700; color: var(--ambar); white-space: nowrap; }
