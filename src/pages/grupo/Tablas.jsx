@@ -184,7 +184,7 @@ function Boletin({ f, onGuardar }) {
   );
 }
 
-/** Texto para el Excel: "Salto 167 → 6,50 · Pitidos 5,5 → 8,14 · Core exento". */
+/** Texto para el Excel: "Salto 167 → 6,50 · C. Navette 5,5 → 8,14 · Core exento". */
 function textoTest(r) {
   return (r.detalle || []).map(d => {
     const n = PRUEBA[d.id]?.corto || d.id;

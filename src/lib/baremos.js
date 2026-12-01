@@ -9,7 +9,7 @@ export const PRUEBAS = [
   { id: "salto", nombre: "Salto horizontal", corto: "Salto", unidad: "cm" },
   { id: "flex", nombre: "Flexibilidad", corto: "Flex.", unidad: "" },
   { id: "veloc", nombre: "Velocidad 10×5 m", corto: "Veloc.", unidad: "s", menosEsMejor: true },
-  { id: "pitidos", nombre: "R. anaeróbica (pitidos)", corto: "Pitidos", unidad: "niveles", pista: "Niveles y medios: 5,5" },
+  { id: "pitidos", nombre: "R. anaeróbica (Course Navette)", corto: "C. Navette", unidad: "niveles", pista: "Niveles y medios: 5,5" },
   { id: "trotar", nombre: "R. aeróbica (trotar)", corto: "Trotar", unidad: "" },
 ];
 export const PRUEBA = Object.fromEntries(PRUEBAS.map(p => [p.id, p]));
