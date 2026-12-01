@@ -29,7 +29,8 @@ export function useGrupo(id) {
       await q(supabase.from("alumnos").update(cambios).eq("id", alumnoId));
       setAlumnos(as => as.map(a => (a.id === alumnoId ? { ...a, ...cambios } : a)));
     } catch (e) {
-      setError(/sexo|schema cache|column/i.test(e?.message || "") ? "Falta ejecutar supabase/11_test_fisicos.sql en Supabase." : mensajeError(e));
+      const m = e?.message || "";
+      setError(/exenta_materia/i.test(m) ? "Falta ejecutar supabase/12_exenta_materia.sql en Supabase." : /sexo|schema cache|column/i.test(m) ? "Falta ejecutar supabase/11_test_fisicos.sql en Supabase." : mensajeError(e));
     }
   }, []);
 

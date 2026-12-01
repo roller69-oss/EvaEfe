@@ -1,3 +1,4 @@
+import { exentoMateria } from "../../lib/notasGrupo.js";
 import { useState } from "react";
 import { notaContenido, fmt } from "../../lib/calc.js";
 import { BotonBorrar, CampoEditable, NombreLista } from "../../components/ui.jsx";
@@ -11,7 +12,10 @@ const fechaLarga = iso => { const t = new Date(iso + "T12:00:00").toLocaleDateSt
 
 /** Pantalla de un contenido diario: elegir el día y poner una cara a cada alumno. */
 export default function Diario({ g, cont }) {
-  const { alumnos, sesiones: todas } = g.d;
+  const { sesiones: todas } = g.d;
+  const todosAlumnos = g.d.alumnos;
+  const alumnos = todosAlumnos.filter(a => !exentoMateria(a));
+  const exentos = todosAlumnos.filter(exentoMateria);
   const sesiones = todas.filter(s => s.contenido_id === cont.id);
   const [sid, setSid] = useState(() => sesiones[sesiones.length - 1]?.id || null);
   const [otraFecha, setOtraFecha] = useState("");
@@ -103,6 +107,7 @@ export default function Diario({ g, cont }) {
           <p className="pista">Toca otra vez una cara para quitarla. Sin cara = {cont.falta_cero ? "cuenta 0 en la media" : "no cuenta en la media"}{cont.usar_minimo !== false ? ` y cuenta como falta para el mínimo del ${fmt(Number(cont.min_asistencia ?? 80), 0)}%` : ""}. <b>J</b> = falta justificada: ese día no cuenta para nada.</p>
         </>
       )}
+      {exentos.length > 0 && <p className="small muted exentos-materia">Exenta de la asignatura (sin nota): {exentos.map(a => a.nombre).join(" · ")}</p>}
     </div>
   );
 }

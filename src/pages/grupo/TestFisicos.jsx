@@ -1,3 +1,4 @@
+import { exentoMateria } from "../../lib/notasGrupo.js";
 import { useEffect, useState } from "react";
 import { configTest, notaContenido, fmt } from "../../lib/calc.js";
 import { BAREMOS, PRUEBA } from "../../lib/baremos.js";
@@ -21,7 +22,9 @@ export function SexoBotones({ sexo, onCambiar, nombre }) {
 
 /** Pantalla de un test físico: resultados prueba a prueba, exentos y ajustes a mano. */
 export default function TestFisicos({ g, cont }) {
-  const { alumnos } = g.d;
+  const todosAlumnos = g.d.alumnos;
+  const alumnos = todosAlumnos.filter(a => !exentoMateria(a));
+  const exentos = todosAlumnos.filter(exentoMateria);
   const cfg = configTest(cont);
   const [vista, setVista] = useState("prueba"); // prueba | tabla
   const [pid, setPid] = useState(() => leer("evaefe-prueba-" + cont.id));
@@ -155,6 +158,7 @@ export default function TestFisicos({ g, cont }) {
           </table>
         </div>
       )}
+      {exentos.length > 0 && <p className="small muted exentos-materia">Exenta de la asignatura (sin nota): {exentos.map(a => a.nombre).join(" · ")}</p>}
     </div>
   );
 }

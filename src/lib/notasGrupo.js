@@ -2,9 +2,16 @@ import { notaContenido, notaEvaluacion, notaFinal, redondear } from "./calc.js";
 
 export const EVALS = ["1", "2", "3"];
 
+/** Alumno exento de toda la asignatura: sin nota y fuera de medias y estadísticas. */
+export const exentoMateria = a => Boolean(a?.exenta_materia);
+const SIN_NOTA = { real: null, auto: null, boletin: null, ajustada: false, exenta: true };
+
 /** Todas las notas calculadas de un alumno. */
 export function notasAlumno(d, alumnoId) {
   const cal = d.cal[alumnoId] || {};
+  if (exentoMateria(d.alumnos?.find(a => a.id === alumnoId))) {
+    return { porEval: Object.fromEntries(EVALS.map(e => [e, { ...SIN_NOTA }])), final: { ...SIN_NOTA }, cal, exenta: true };
+  }
   const regla = d.curso.redondeo;
   const porEval = {};
   for (const e of EVALS) {

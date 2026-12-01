@@ -4,6 +4,7 @@ import { BotonBorrar, CampoEditable, NombreLista, numero } from "../../component
 import Diario from "./Diario.jsx";
 import ImportarNotas from "./ImportarNotas.jsx";
 import TestFisicos from "./TestFisicos.jsx";
+import { exentoMateria } from "../../lib/notasGrupo.js";
 import { colorDe, varColor } from "../../lib/colores.js";
 
 const ESTADOS = [["normal", "Normal"], ["compensatorio", "Trabajo"], ["exento", "Exento"], ["np", "NP"]];
@@ -30,9 +31,11 @@ export default function PonerNotas({ g }) {
   const cal = g.d.cal;
   // Terminado = marcado a mano como finalizado, o exento (no tiene nada que hacer)
   const terminado = a => { const c = cal[a.id]?.[cont?.id]; return Boolean(c?.extra?.finalizado) || c?.estado === "exento"; };
-  const progreso = useMemo(() => (cont ? alumnos.filter(terminado).length : 0), [alumnos, cal, cont]);
+  const activos = alumnos.filter(a => !exentoMateria(a));
+  const exentos = alumnos.filter(exentoMateria);
+  const progreso = useMemo(() => (cont ? activos.filter(terminado).length : 0), [alumnos, cal, cont]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = sinTildes(busqueda.trim());
-  const lista = alumnos.filter(a => {
+  const lista = activos.filter(a => {
     if (filtro === "pendientes" && terminado(a)) return false;
     if (filtro === "terminados" && !terminado(a)) return false;
     if (q && !sinTildes(a.nombre).includes(q) && !sinTildes(ordenLista(a.nombre)).includes(q)) return false;
@@ -88,7 +91,7 @@ export default function PonerNotas({ g }) {
           <div className="fila small">
             <span className="muted">{cont.tipo === "nota" ? "Nota directa de 0 a 10" : `Rúbrica de ${cont.items.length} ítems, de 0 a ${fmt(Number(cont.escala_max), 0)}`}</span>
             <span className="espacio" />
-            <span><b>{progreso}</b>/{alumnos.length} terminados</span>
+            <span><b>{progreso}</b>/{activos.length} terminados</span>
           </div>
           <div className="buscar-filtrar">
             <input type="search" className="in buscador" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar alumno (nombre o apellido)" aria-label="Buscar alumno" />
@@ -110,6 +113,7 @@ export default function PonerNotas({ g }) {
             ))}
             {!lista.length && <div className="vacio"><p>{q ? `Ningún alumno coincide con “${busqueda.trim()}”.` : filtro === "pendientes" ? `Todos los alumnos están terminados en ${cont.nombre}.` : "Aún no has marcado a ningún alumno como terminado."}</p></div>}
           </div>
+          {exentos.length > 0 && <p className="small muted exentos-materia">Exenta de la asignatura (sin nota): {exentos.map(a => a.nombre).join(" · ")}</p>}
         </>
       )}
     </div>
@@ -340,7 +344,8 @@ const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.get
 
 /** Lista del día del examen: quién vino (aunque no dé tiempo a evaluarlo) y quién faltó. */
 function PasarLista({ g, cont }) {
-  const { alumnos, cal } = g.d;
+  const { cal } = g.d;
+  const alumnos = g.d.alumnos.filter(a => !exentoMateria(a));
   const [abierta, setAbierta] = useState(false);
   const [fecha, setFecha] = useState(hoyISO());
   const marca = a => cal[a.id]?.[cont.id]?.extra?.asistencia;

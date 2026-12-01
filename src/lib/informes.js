@@ -53,7 +53,7 @@ export function modeloGrupo(d, periodos, periodoCriterios = "final") {
     const ncr = notasCriterios(criterios, csCrit, cal);
     const nce = notasCompetencias(competencias, criterios, ncr);
     const pruebas = tests.map(c => ({ c, k: cal[c.id], r: notaContenido(c, cal[c.id]) }));
-    return { a, num: i + 1, n, contenidos, ncr, nce, pruebas };
+    return { a, num: i + 1, n, exenta: Boolean(n.exenta), contenidos, ncr, nce, pruebas };
   });
 
   return { grupo: d.grupo, curso: d.curso, periodos, periodoCriterios, contPorEval, criterios, competencias, bloques, evaluados, tests, alumnos };
@@ -141,7 +141,7 @@ export function filasExcel(m, datos) {
     if (datos.contenidos && p !== "final") for (const c of m.contPorEval[p]) cols.push({ cab: `${nombrePeriodo(p)} · ${c.nombre} (${fmt(Number(c.peso), 0)}%)`, v: al => { const x = al.contenidos[p].find(y => y.c.id === c.id); return x.r.nota != null && !/^(E|NP)$/.test(x.texto) ? num2(x.r.nota) : x.texto; } });
     if (datos.notas) {
       if (datos.real) cols.push({ cab: `${nombrePeriodo(p)} real`, v: al => num2(notaPeriodo(al, p).real) });
-      cols.push({ cab: `${nombrePeriodo(p)} boletín`, v: al => notaPeriodo(al, p).boletin ?? null });
+      cols.push({ cab: `${nombrePeriodo(p)} boletín`, v: al => (al.exenta ? "Exenta" : notaPeriodo(al, p).boletin ?? null) });
     }
   }
   if (datos.criterios) for (const cr of m.criterios) cols.push({ cab: `Criterio ${cr.codigo}`, v: al => num2(al.ncr[cr.id]) });

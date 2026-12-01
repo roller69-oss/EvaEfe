@@ -111,4 +111,5 @@ npm run dev              # http://localhost:5173
 - [x] Nota directa sin abrir la tarjeta, nombres largos visibles en el móvil y menú «Cursos y grupos» en la cabecera
 - [x] Test físicos con baremos de 1.º ESO a 1.º Bach (src/lib/baremos.js), chico/chica en la ficha del alumno, exento por prueba (supabase/11_test_fisicos.sql)
 - [x] Informes (pestaña Informes): listado de notas por grupo, informe individual por alumno y resumen estadístico, de varios grupos y cursos a la vez; se elige qué sale (notas, contenidos, criterios, competencias, test físicos, observaciones) y se descarga en PDF (A4) o Excel (una hoja por grupo + resumen). Usa los mismos cálculos que el resto de la app
+- [x] Alumno exento de toda la asignatura (Alumnos → «Exenta de la asignatura»): sin nota en ninguna evaluación y fuera de medias, aprobados y estadísticas (supabase/12_exenta_materia.sql)
 - [ ] Estadísticas por grupo y curso

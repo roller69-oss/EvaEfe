@@ -42,7 +42,7 @@ export default function Alumnos({ g }) {
           {alumnos.length > 1 && <button className="btn sm" onClick={ordenarAZ}>Ordenar A–Z</button>}
         </div>
         {ok && <p className="ok small" style={{ margin: 0 }}>{ok}</p>}
-        {alumnos.length > 0 && <p className="pista" style={{ margin: 0 }}>Chica / Chico: elige la columna del baremo en los test físicos.</p>}
+        {alumnos.length > 0 && <p className="pista" style={{ margin: 0 }}>Chica / Chico: elige la columna del baremo en los test físicos. «Exenta de la asignatura»: todo el curso, sin nota y fuera de medias y estadísticas.</p>}
         {!alumnos.length && <p className="muted" style={{ margin: 0 }}>Aún no hay alumnos. Pega la lista desde Rayuela o añádelos uno a uno.</p>}
         <div className="alumnos">
           {alumnos.map((a, i) => (
@@ -51,6 +51,9 @@ export default function Alumnos({ g }) {
               <TextoEditable valor={a.nombre} className="in texto-largo nombre-alumno" aria-label="Nombre" onGuardar={v => guardar(a, { nombre: v.replace(/\s+/g, " ").trim() || a.nombre })} />
               <CampoEditable valor={a.observaciones} className="in obs" placeholder="Observaciones" aria-label="Observaciones" onGuardar={v => guardar(a, { observaciones: v.trim() })} />
               <SexoBotones sexo={a.sexo} nombre={a.nombre} onCambiar={s => g.guardarAlumno(a.id, { sexo: s })} />
+              <label className={`check pequeno exenta-materia ${a.exenta_materia ? "activa" : ""}`} title="Exento/a de Educación Física todo el curso: sin nota y fuera de medias">
+                <input type="checkbox" checked={Boolean(a.exenta_materia)} onChange={e => g.guardarAlumno(a.id, { exenta_materia: e.target.checked })} /> Exenta de la asignatura
+              </label>
               <BotonBorrar texto="Quitar" confirmar="Borra sus notas" onConfirmar={async () => {
                 try { await q(supabase.from("alumnos").delete().eq("id", a.id)); g.setAlumnos(as => as.filter(x => x.id !== a.id)); } catch (e) { g.setError(mensajeError(e)); }
               }} />

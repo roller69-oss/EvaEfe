@@ -262,7 +262,14 @@ function Listado({ m, datos, titulo, profesor }) {
           </tr>
         </thead>
         <tbody>
-          {m.alumnos.map(al => (
+          {m.alumnos.map(al => al.exenta ? (
+            <tr key={al.a.id}>
+              <td className="n">{al.num}</td>
+              <td className="izq nombre">{al.a.nombre}</td>
+              <td colSpan={m.periodos.reduce((a, p) => a + (datos.contenidos && p !== "final" ? m.contPorEval[p].length : 0) + (datos.notas ? 1 : 0), 0)} className="exenta">Exenta de la asignatura</td>
+              {datos.observaciones && <td className="izq obs">{al.a.observaciones}</td>}
+            </tr>
+          ) : (
             <tr key={al.a.id}>
               <td className="n">{al.num}</td>
               <td className="izq nombre">{al.a.nombre}</td>
@@ -359,7 +366,8 @@ function Individual({ m, al, datos, titulo, profesor }) {
         <div><span>Curso escolar</span><b>{cursoEscolar()}</b></div>
       </div>
 
-      {datos.notas && (
+      {al.exenta && <p className="inf-nota"><b>Exenta de la asignatura</b> durante todo el curso: no tiene calificación.</p>}
+      {datos.notas && !al.exenta && (
         <div className="inf-tarjetas">
           {m.periodos.map(p => {
             const n = notaPeriodo(al, p);

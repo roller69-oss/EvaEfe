@@ -22,10 +22,11 @@ export default function Tablas({ g }) {
     const filas = [];
     if (esFinal) {
       cab.push(...EVALS.map(e => `${e}ª Ev. real`), ...EVALS.map(e => `${e}ª Ev. boletín`), "Final real", "Final boletín", "Ajustada a mano");
-      for (const { a, n } of notas) filas.push([a.nombre, ...EVALS.map(e => fmt(n.porEval[e].real)), ...EVALS.map(e => n.porEval[e].boletin ?? ""), fmt(n.final.real), n.final.boletin ?? "", n.final.ajustada ? "Sí" : ""]);
+      for (const { a, n } of notas) if (n.exenta) filas.push([a.nombre, ...EVALS.map(() => "Exenta"), ...EVALS.map(() => "Exenta"), "Exenta", "Exenta", ""]); else filas.push([a.nombre, ...EVALS.map(e => fmt(n.porEval[e].real)), ...EVALS.map(e => n.porEval[e].boletin ?? ""), fmt(n.final.real), n.final.boletin ?? "", n.final.ajustada ? "Sí" : ""]);
     } else {
       cab.push(...cs.map(c => `${c.nombre} (${fmt(Number(c.peso), 0)}%)`), "Situaciones", "Nota real", "Boletín", "Ajustada a mano");
       for (const { a, n } of notas) {
+        if (n.exenta) { filas.push([a.nombre, ...cs.map(() => ""), "Exenta de la asignatura", "Exenta", "Exenta", ""]); continue; }
         const sit = [];
         const celdas = cs.map(c => {
           const k = n.cal[c.id];
@@ -112,6 +113,12 @@ export default function Tablas({ g }) {
             <tbody>
               {notas.map(({ a, n }, i) => {
                 const f = fila(n);
+                if (n.exenta) return (
+                  <tr key={a.id} className="fila-exenta">
+                    <th className="fija" scope="row"><span className="num">{i + 1}</span> {a.nombre}</th>
+                    <td colSpan={(esFinal ? EVALS.length : cs.length) + 2} className="muted">Exenta de la asignatura · sin nota, no cuenta en las medias</td>
+                  </tr>
+                );
                 return (
                   <tr key={a.id}>
                     <th className="fija" scope="row"><span className="num">{i + 1}</span> {a.nombre}</th>

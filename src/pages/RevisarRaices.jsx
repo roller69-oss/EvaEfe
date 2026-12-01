@@ -119,7 +119,7 @@ function mapasEvaefe(d) {
   for (const e of EVALS) out[e] = new Map();
   for (const al of d.alumnos) {
     const n = notasAlumno(d, al.id);
-    const exentoEn = e => d.contenidos.some(c => (e == null || String(c.evaluacion) === e) && n.cal[c.id]?.estado === "exento");
+    const exentoEn = e => Boolean(al.exenta_materia) || d.contenidos.some(c => (e == null || String(c.evaluacion) === e) && n.cal[c.id]?.estado === "exento");
     for (const e of EVALS) out[e].set(al.id, { boletin: n.porEval[e].boletin, exento: exentoEn(e) });
     out.final.set(al.id, { boletin: n.final.boletin, exento: exentoEn(null) });
   }
