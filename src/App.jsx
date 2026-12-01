@@ -7,6 +7,7 @@ import Curso from "./pages/Curso.jsx";
 import Grupo from "./pages/Grupo.jsx";
 import Criterios from "./pages/Criterios.jsx";
 import RevisarRaices from "./pages/RevisarRaices.jsx";
+import Informes from "./pages/Informes.jsx";
 import IrA from "./components/IrA.jsx";
 
 export default function App() {
@@ -48,6 +49,7 @@ export default function App() {
             EvaEfe
           </Link>
           <IrA />
+          <Link to="/informes" className="btn sm fantasma enlace-informes">Informes</Link>
           <span className="espacio" />
           <span className="muted small usuario">{sesion.user.email}</span>
           <button className="btn sm fantasma" onClick={() => supabase.auth.signOut()}>Salir</button>
@@ -60,6 +62,7 @@ export default function App() {
           <Route path="/curso/:id/criterios" element={<Criterios />} />
           <Route path="/grupo/:id" element={<Grupo />} />
           <Route path="/revisar" element={<RevisarRaices />} />
+          <Route path="/informes" element={<Informes />} />
           <Route path="*" element={<Inicio />} />
         </Routes>
       </main>

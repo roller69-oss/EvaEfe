@@ -499,3 +499,104 @@ div.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-w
   .fila-test { grid-template-columns: minmax(0, 1fr) 80px 44px 36px 56px; gap: 4px; padding: 6px 8px; }
   .tabla-pruebas { grid-template-columns: minmax(0, 1fr) 72px 44px 60px 36px; }
 }
+
+/* ---------- Informes (vista previa A4 y PDF; colores fijos aunque haya modo oscuro) ---------- */
+.informes { display: flex; flex-direction: column; gap: 18px; }
+.inf-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.inf-opciones .panel { display: flex; flex-direction: column; gap: 10px; }
+.inf-opciones h3 { margin: 0; }
+.inf-curso { display: flex; flex-direction: column; gap: 4px; }
+.inf-grupos { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 26px; }
+.inf-radios { display: flex; flex-direction: column; gap: 6px; }
+.inf-acciones { display: flex; flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 640px) { .enlace-informes { display: none; } }
+
+.inf-hojas { display: flex; flex-direction: column; align-items: center; gap: 24px; overflow-x: auto; padding-bottom: 8px; }
+.inf-hoja { --acento: #C2410C; --marino: #14213D; --gris: #4A5468; --suave: #EEF2F8; --borde: #C3CAD6; --rojo: #B42318;
+  flex: none; width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 12mm; background: #FFFFFF; color: var(--marino);
+  font-family: var(--f-texto); font-size: 13px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 2px 14px rgba(20, 33, 61, .18);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.inf-hoja.apaisada { width: 297mm; min-height: 210mm; }
+.inf-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; border-bottom: 4px solid var(--acento); padding-bottom: 8px; }
+.inf-centro { display: block; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--acento); }
+.inf-cab h1 { margin: 2px 0 0; font-family: var(--f-titulo); font-weight: 800; font-size: 30px; line-height: 1; text-transform: uppercase; color: var(--marino); }
+.inf-badge { background: var(--marino); color: #FFFFFF; font-family: var(--f-titulo); font-weight: 800; font-size: 17px; padding: 6px 12px; border-radius: 6px; white-space: nowrap; }
+.inf-meta { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--gris); }
+.inf-meta span + span::before { content: "·"; margin-right: 14px; color: var(--borde); }
+.inf-h2 { margin: 6px 0 0; font-family: var(--f-titulo); font-weight: 800; font-size: 17px; text-transform: uppercase; color: var(--marino); break-after: avoid; }
+.inf-h2 small { font-family: var(--f-texto); font-weight: 400; font-size: 12px; text-transform: none; color: var(--gris); margin-left: 6px; }
+
+.inf-tabla { width: 100%; border-collapse: collapse; color: var(--marino); font-size: 12.5px; }
+.inf-tabla th, .inf-tabla td { border: 1px solid var(--borde); padding: 4px 5px; text-align: center; vertical-align: middle; }
+.inf-tabla thead th { background: var(--suave); font-size: 11.5px; font-weight: 700; }
+.inf-tabla th.per { background: var(--acento); color: #FFFFFF; font-family: var(--f-titulo); font-size: 13px; text-transform: uppercase; }
+.inf-tabla th.per.fin { background: var(--marino); }
+.inf-tabla th.cont { max-width: 90px; font-weight: 600; }
+.inf-tabla th.cont span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.inf-tabla th small, .inf-tabla td small { display: block; font-size: 10.5px; font-weight: 400; color: var(--gris); }
+.inf-tabla .izq { text-align: left; }
+.inf-tabla .n { width: 26px; color: var(--gris); font-size: 11px; }
+.inf-tabla td.nombre { white-space: nowrap; font-weight: 600; }
+.inf-tabla td.nota b { font-size: 14px; }
+.inf-tabla td.nota { background: #F8FAFD; }
+.inf-tabla td.obs { font-size: 11px; color: var(--gris); min-width: 120px; }
+.inf-tabla .susp, .inf-tabla .susp b { color: var(--rojo); }
+.inf-tabla tbody tr:nth-child(even) td { background-color: #FAFBFD; }
+.inf-tabla tbody tr { break-inside: avoid; }
+.inf-tabla tfoot td { background: var(--suave); font-weight: 700; font-size: 12px; }
+.inf-tabla th.ce, .inf-tabla td.ce { background: var(--suave); }
+.inf-tabla.compacta { font-size: 11.5px; }
+.inf-tabla.compacta td, .inf-tabla.compacta th { padding: 3px 4px; }
+.inf-tabla.lista td.izq .desc { color: var(--gris); font-size: 11.5px; }
+.inf-tabla.lista td.crit { padding-left: 18px; }
+.inf-tabla.lista tr.ce-fila td { background: var(--suave); }
+.inf-tabla.lista td.barra-celda { width: 110px; }
+.inf-tabla.lista td.nota { width: 70px; }
+.inf-tabla.estad td, .inf-tabla.estad th { padding: 5px 6px; }
+.inf-tabla.estad tr.total td { background: var(--suave); font-weight: 700; }
+.inf-tabla.estad td.porc { width: 170px; white-space: nowrap; }
+.inf-tabla.estad td.porc b { margin-left: 8px; }
+.inf-barra { display: inline-block; vertical-align: middle; width: 100%; height: 8px; background: var(--suave); border-radius: 4px; overflow: hidden; }
+.inf-barra.ancha { width: 100px; }
+.inf-barra i { display: block; height: 100%; background: var(--marino); border-radius: 4px; }
+.inf-barra i.susp { background: var(--rojo); }
+.inf-leyenda { margin: auto 0 0; font-size: 11px; color: var(--gris); }
+
+.inf-alumno { display: flex; gap: 18px; flex-wrap: wrap; }
+.inf-alumno div { display: flex; flex-direction: column; gap: 2px; border-bottom: 1.5px solid var(--marino); padding-bottom: 4px; }
+.inf-alumno div:first-child { flex: 1 1 260px; }
+.inf-alumno span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); }
+.inf-alumno b { font-size: 18px; }
+.inf-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.inf-tarjeta { border: 1.5px solid var(--borde); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; break-inside: avoid; }
+.inf-tarjeta .per { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); }
+.inf-tarjeta.fin { border-color: var(--marino); background: var(--suave); }
+.inf-tarjeta.fin .per { color: var(--marino); }
+.inf-tarjeta .big { font-family: var(--f-titulo); font-size: 38px; line-height: 1; font-weight: 800; }
+.inf-tarjeta .cal { font-size: 13px; font-weight: 700; }
+.inf-tarjeta .real { font-size: 11px; color: var(--gris); }
+.inf-tarjeta.susp .big, .inf-tarjeta.susp .cal { color: var(--rojo); }
+.inf-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 14px; }
+.inf-obs { border: 1.5px solid var(--borde); border-radius: 10px; padding: 8px 12px; min-height: 60px; break-inside: avoid; }
+.inf-obs span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); }
+.inf-obs p { margin: 4px 0 0; white-space: pre-wrap; }
+.inf-firma { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; font-size: 12px; color: var(--gris); padding-top: 18px; }
+.inf-firma .linea { min-width: 220px; border-top: 1px solid var(--marino); padding-top: 4px; text-align: center; }
+.inf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.inf-kpis div { border: 1.5px solid var(--borde); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
+.inf-kpis span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gris); }
+.inf-kpis b { font-family: var(--f-titulo); font-size: 30px; line-height: 1.1; }
+.inf-kpis b.susp { color: var(--rojo); }
+.inf-kpis small { font-size: 11px; color: var(--gris); }
+
+@page { size: A4; margin: 10mm; }
+@page apaisada { size: A4 landscape; margin: 10mm; }
+@media print {
+  html, body { background: #FFFFFF !important; }
+  .cabecera, .no-imprimir { display: none !important; }
+  .contenido, .wrap { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .inf-hojas { display: block; overflow: visible; padding: 0; }
+  .inf-hoja { width: auto; min-height: 0; padding: 0; box-shadow: none; break-before: page; }
+  .inf-hoja:first-child { break-before: auto; }
+  .inf-hoja.apaisada { page: apaisada; }
+}

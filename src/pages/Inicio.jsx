@@ -48,6 +48,7 @@ export default function Inicio() {
       {cursos.length > 0 && (
         <div className="fila">
           <Link className="btn" to="/revisar">Revisar notas con Raíces</Link>
+          <Link className="btn" to="/informes">Informes</Link>
           <span className="pista">Comprueba con el Excel de Raíces que has pasado bien las notas.</span>
         </div>
       )}
