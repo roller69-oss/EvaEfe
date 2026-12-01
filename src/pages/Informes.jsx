@@ -5,7 +5,7 @@ import { fmt, configTest } from "../lib/calc.js";
 import { PRUEBA } from "../lib/baremos.js";
 import {
   PERIODOS, nombrePeriodo, nombrePeriodoLargo, calificacion, modeloGrupo, notaPeriodo,
-  estadisticas, sumarEstadisticas, filasExcel,
+  estadisticas, sumarEstadisticas, filasExcel, BANDAS, columnasMedias, nPct,
 } from "../lib/informes.js";
 import { Aviso, Cargando } from "../components/ui.jsx";
 
@@ -30,6 +30,7 @@ function leer(k, def) { try { const v = localStorage.getItem(k); return v ? JSON
 function escribir(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* nada */ } }
 const hoy = () => new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 const cursoEscolar = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? `${y}-${String(y + 1).slice(2)}` : `${y - 1}-${String(y).slice(2)}`; };
+const cursoEscolarLargo = () => { const [a, b] = cursoEscolar().split("-"); return `${a}/20${b}`; };
 const nombreArchivo = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 export default function Informes() {
@@ -40,6 +41,7 @@ export default function Informes() {
   const [periodos, setPeriodos] = useState(() => leer("evaefe-inf-periodos", PERIODOS));
   const [datos, setDatos] = useState(() => ({ ...DATOS_DEFECTO, ...leer("evaefe-inf-datos", {}) }));
   const [profesor, setProfesor] = useState(() => leer("evaefe-inf-profesor", ""));
+  const [notasCurso, setNotasCurso] = useState(() => leer("evaefe-inf-notas-curso", {}));
   const [cache, setCache] = useState({});
   const [cargando, setCargando] = useState(false);
 
@@ -48,6 +50,7 @@ export default function Informes() {
   useEffect(() => { escribir("evaefe-inf-periodos", periodos); }, [periodos]);
   useEffect(() => { escribir("evaefe-inf-datos", datos); }, [datos]);
   useEffect(() => { escribir("evaefe-inf-profesor", profesor); }, [profesor]);
+  useEffect(() => { escribir("evaefe-inf-notas-curso", notasCurso); }, [notasCurso]);
 
   // Cursos y grupos
   useEffect(() => {
@@ -94,7 +97,7 @@ export default function Informes() {
     setSel(s => (todos ? s.filter(id => !ids.includes(id)) : [...new Set([...s, ...ids])]));
   };
   const alternarPeriodo = p => setPeriodos(ps => (ps.includes(p) ? ps.filter(x => x !== p) : [...ps, p]));
-  const titulo = { listado: "Informe de notas", alumno: "Informe de evaluación", estadistico: "Resumen de resultados" }[tipo];
+  const titulo = { listado: "Informe de notas", alumno: "Informe de evaluación", estadistico: "Análisis de resultados" }[tipo];
   const listo = modelos.length > 0 && pers.length > 0;
   const nAlumnos = modelos.reduce((a, m) => a + m.alumnos.length, 0);
 
@@ -105,14 +108,21 @@ export default function Informes() {
       const nombreHoja = base => { let n = base.replace(/[\\/?*[\]:]/g, "").slice(0, 31) || "Hoja", i = 2; while (usados.has(n)) n = `${base.slice(0, 28)} ${i++}`; usados.add(n); return n; };
       const cabecera = sub => [[`${CENTRO} · Educación Física`], [`${titulo} · ${sub}`], [`Curso ${cursoEscolar()} · ${hoy()}${profesor ? " · " + profesor : ""}`], []];
       // Resumen
-      const res = [["Curso", "Grupo", "Periodo", "Alumnos", "Con nota", "Media", "Aprobados", "Suspensos", "% aprobados", "Insuficiente", "Suficiente", "Bien", "Notable", "Sobresaliente"]];
+      const r2 = v => (v == null ? null : Math.round(v * 100) / 100);
+      const res = [["Curso", "Grupo", "Periodo", "Alumnos", "Evaluados", "Nota media (real)", "Media boletín", "Aprobados", "Suspensos", "% aprobados", ...BANDAS.map(b => `${b.nombre} (${b.rango})`)]];
       for (const p of pers) for (const m of modelos) {
         const s = estadisticas(m, p);
-        res.push([m.curso.nombre, m.grupo.nombre, nombrePeriodo(p), s.total, s.evaluados, s.media == null ? null : Math.round(s.media * 100) / 100, s.aprobados, s.suspensos, s.pct == null ? null : Math.round(s.pct * 10) / 10, s.bandas.ins, s.bandas.suf, s.bandas.bien, s.bandas.not, s.bandas.sob]);
+        res.push([m.curso.nombre, m.grupo.nombre, nombrePeriodo(p), s.total, s.evaluados, r2(s.mediaReal), r2(s.media), s.aprobados, s.suspensos, s.pct == null ? null : Math.round(s.pct * 10) / 10, ...BANDAS.map(b => s.bandas[b.k])]);
       }
       const hr = XLSX.utils.aoa_to_sheet([...cabecera("Resumen"), ...res]);
       hr["!cols"] = res[0].map((h, i) => ({ wch: i < 2 ? 18 : 11 }));
       XLSX.utils.book_append_sheet(wb, hr, nombreHoja("Resumen"));
+      if (tipo === "estadistico") {
+        const an = hojaAnalisis(modelos, pers, notasCurso);
+        const ha = XLSX.utils.aoa_to_sheet([...cabecera("Análisis por evaluación"), ...an]);
+        ha["!cols"] = [{ wch: 22 }, ...Array.from({ length: 16 }, () => ({ wch: 13 }))];
+        XLSX.utils.book_append_sheet(wb, ha, nombreHoja("Análisis"));
+      }
       if (tipo !== "estadistico") {
         for (const m of modelos) {
           const filas = filasExcel(m, datos);
@@ -163,6 +173,18 @@ export default function Informes() {
             </label>
           </section>
 
+          {tipo === "estadistico" && (
+            <section className="panel">
+              <h3>Notas por curso</h3>
+              <p className="pista" style={{ margin: 0 }}>Opcional: un comentario que sale debajo de cada curso (por ejemplo, por qué hay muchos suspensos).</p>
+              {cursos.filter(c => c.grupos.some(g => sel.includes(g.id))).flatMap(c => pers.map(p => (
+                <label key={c.id + p} className="f">{c.nombre} · {nombrePeriodo(p)}
+                  <textarea className="in" rows={2} value={notasCurso[`${c.id}-${p}`] || ""} onChange={e => setNotasCurso(x => ({ ...x, [`${c.id}-${p}`]: e.target.value }))} />
+                </label>
+              )))}
+            </section>
+          )}
+
           {tipo !== "estadistico" && (
             <section className="panel">
               <h3>Qué sale</h3>
@@ -189,7 +211,7 @@ export default function Informes() {
         <div className="inf-hojas">
           {tipo === "listado" && modelos.map(m => <Listado key={m.grupo.id} m={m} datos={datos} titulo={titulo} profesor={profesor} />)}
           {tipo === "alumno" && modelos.flatMap(m => m.alumnos.map(al => <Individual key={al.a.id} m={m} al={al} datos={datos} titulo={titulo} profesor={profesor} />))}
-          {tipo === "estadistico" && <Estadistico modelos={modelos} pers={pers} titulo={titulo} profesor={profesor} />}
+          {tipo === "estadistico" && <Estadistico modelos={modelos} pers={pers} titulo={titulo} profesor={profesor} notasCurso={notasCurso} />}
         </div>
       )}
     </div>
@@ -443,53 +465,137 @@ function Individual({ m, al, datos, titulo, profesor }) {
 
 const Barra = ({ n }) => (n == null ? null : <span className="inf-barra"><i className={n < 5 ? "susp" : ""} style={{ width: `${Math.max(0, Math.min(10, n)) * 10}%` }} /></span>);
 
-/* ---------- Estadístico ---------- */
-function Estadistico({ modelos, pers, titulo, profesor }) {
+/* ---------- Estadístico (formato de análisis de resultados de los centros) ---------- */
+function porCurso(modelos) {
   const cursos = [];
   for (const m of modelos) {
     let c = cursos.find(x => x.curso.id === m.curso.id);
     if (!c) cursos.push((c = { curso: m.curso, ms: [] }));
     c.ms.push(m);
   }
-  const ultimo = pers[pers.length - 1];
-  const global = sumarEstadisticas(modelos.map(m => estadisticas(m, ultimo)));
-  return (
-    <section className="inf-hoja apaisada">
-      <Cabecera titulo={titulo} badge={`Curso ${cursoEscolar()}`} meta={[cursos.map(c => c.curso.nombre).join(" · "), `${modelos.length} grupos`, profesor && `Profesor/a: ${profesor}`, hoy()]} />
-      <div className="inf-kpis">
-        <div><span>Alumnos</span><b>{global.total}</b></div>
-        <div><span>Nota media · {nombrePeriodo(ultimo)}</span><b>{fmt(global.media)}</b></div>
-        <div><span>Aprobados · {nombrePeriodo(ultimo)}</span><b>{global.pct == null ? "—" : `${fmt(global.pct, 0)} %`}</b><small>{global.aprobados} de {global.evaluados}</small></div>
-        <div><span>Suspensos · {nombrePeriodo(ultimo)}</span><b className={global.suspensos ? "susp" : ""}>{global.suspensos}</b></div>
-      </div>
-      {pers.map(p => (
-        <div key={p}>
-          <h2 className="inf-h2">{nombrePeriodoLargo(p)}</h2>
-          <table className="inf-tabla estad">
-            <thead>
-              <tr>
-                <th className="izq">Grupo</th><th>Alumnos</th><th>Media</th><th>Aprob.</th><th>Susp.</th><th className="izq porc">% aprobados</th>
-                <th>Insuf.</th><th>Suf.</th><th>Bien</th><th>Not.</th><th>Sob.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cursos.flatMap(({ curso, ms }) => {
-                const filas = ms.map(m => ({ m, s: estadisticas(m, p) }));
-                const t = sumarEstadisticas(filas.map(f => f.s));
-                const fila = (k, nombre, s, total) => (
-                  <tr key={k} className={total ? "total" : ""}>
-                    <td className="izq">{nombre}</td><td>{s.total}</td><td><b>{fmt(s.media)}</b></td><td>{s.aprobados}</td><td className={s.suspensos ? "susp" : ""}>{s.suspensos}</td>
-                    <td className="izq porc"><span className="inf-barra ancha"><i style={{ width: `${s.pct ?? 0}%` }} /></span><b>{s.pct == null ? "—" : `${fmt(s.pct, 0)} %`}</b></td>
-                    <td>{s.bandas.ins}</td><td>{s.bandas.suf}</td><td>{s.bandas.bien}</td><td>{s.bandas.not}</td><td>{s.bandas.sob}</td>
-                  </tr>
-                );
-                return [...filas.map(({ m, s }) => fila(m.grupo.id, `${curso.nombre} · ${m.grupo.nombre}`, s)), ...(ms.length > 1 ? [fila(curso.id + "t", `Total ${curso.nombre}`, t, true)] : [])];
-              })}
-            </tbody>
-          </table>
+  return cursos;
+}
+
+function Estadistico({ modelos, pers, titulo, profesor, notasCurso }) {
+  const cursos = porCurso(modelos);
+  const ancho = cursos.some(c => c.ms.length > 5);
+  return pers.map((p, ip) => {
+    const global = sumarEstadisticas(modelos.map(m => estadisticas(m, p)));
+    return (
+      <section key={p} className={`inf-hoja ${ancho ? "apaisada" : ""}`}>
+        <Cabecera titulo={`${titulo} · ${nombrePeriodoLargo(p)}`} badge={`Curso ${cursoEscolarLargo()}`}
+          meta={[cursos.map(c => c.curso.nombre).join(" · "), `${modelos.length} grupos`, profesor && `Profesor/a: ${profesor}`, hoy()]} />
+        <div className="inf-kpis">
+          <div><span>Alumnos evaluados</span><b>{global.evaluados}</b><small>de {global.total}</small></div>
+          <div><span>Nota media</span><b>{fmt(global.mediaReal)}</b><small>boletín {fmt(global.media)}</small></div>
+          <div><span>Aprobados</span><b>{global.pct == null ? "—" : `${fmt(global.pct, 1).replace(/,0$/, "")} %`}</b><small>{global.aprobados} alumnos</small></div>
+          <div><span>Suspensos</span><b className={global.suspensos ? "susp" : ""}>{global.suspensos}</b><small>{global.evaluados ? `${fmt(global.suspensos / global.evaluados * 100, 1).replace(/,0$/, "")} %` : ""}</small></div>
         </div>
-      ))}
-      <p className="inf-leyenda">Sobre la nota de boletín. Insuficiente &lt; 5 · Suficiente 5 · Bien 6 · Notable 7–8 · Sobresaliente 9–10. La media es de los alumnos con nota.</p>
-    </section>
-  );
+
+        <h2 className="inf-h2">Resultados académicos generales <small>alumnos aprobados y suspensos</small></h2>
+        <table className="inf-tabla estad">
+          <thead><tr><th className="izq">Grupo</th><th>Nº alumnos evaluados</th><th>Aprobados</th><th>Suspensos</th><th>Nota media</th></tr></thead>
+          <tbody>
+            {cursos.flatMap(({ curso, ms }) => {
+              const filas = ms.map(m => ({ m, s: estadisticas(m, p) }));
+              const t = sumarEstadisticas(filas.map(f => f.s));
+              return [
+                <tr key={curso.id} className="curso-fila"><td colSpan={5} className="izq">{curso.nombre}</td></tr>,
+                ...filas.map(({ m, s }) => (
+                  <tr key={m.grupo.id}><td className="izq"><b>{m.grupo.nombre}</b></td><td>{s.evaluados}</td><td>{nPct(s.aprobados, s.evaluados)}</td><td className={s.suspensos ? "susp" : ""}>{nPct(s.suspensos, s.evaluados)}</td><td>{fmt(s.mediaReal)}</td></tr>
+                )),
+                ...(ms.length > 1 ? [<tr key={curso.id + "t"} className="total"><td className="izq">Total {curso.nombre}</td><td>{t.evaluados}</td><td>{nPct(t.aprobados, t.evaluados)}</td><td>{nPct(t.suspensos, t.evaluados)}</td><td>{fmt(t.mediaReal)}</td></tr>] : []),
+              ];
+            })}
+          </tbody>
+        </table>
+
+        <h2 className="inf-h2">Notas comparativas por cursos</h2>
+        {cursos.map(({ curso, ms }) => {
+          const cols = columnasMedias(ms[0], p);
+          const nota = notasCurso[`${curso.id}-${p}`];
+          const tot = sumarEstadisticas(ms.map(m => estadisticas(m, p)));
+          return (
+            <div key={curso.id} className="inf-bloque-curso">
+              <h3 className="inf-h3">{curso.nombre}</h3>
+              <p className="inf-sub">Notas medias</p>
+              <table className="inf-tabla estad">
+                <thead>
+                  <tr>
+                    <th className="izq">Grupo</th>
+                    {cols.map(c => <th key={c.id}>{c.nombre}{c.peso != null && <small>{fmt(c.peso, 0)} %</small>}</th>)}
+                    <th className="ce">Nota final{p !== "final" && <small>trimestre</small>}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ms.map(m => {
+                    const st = estadisticas(m, p);
+                    return (
+                      <tr key={m.grupo.id}>
+                        <td className="izq"><b>{m.grupo.nombre}</b></td>
+                        {cols.map(c => { const v = c.valor(m); return <td key={c.id} className={v.media != null && v.media < 5 ? "susp" : ""}>{fmt(v.media)}{v.aporta != null && <small>aporta {fmt(v.aporta)}</small>}</td>; })}
+                        <td className={`ce ${st.mediaReal != null && st.mediaReal < 5 ? "susp" : ""}`}><b>{fmt(st.mediaReal)}</b></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              <p className="inf-sub">Calificaciones agrupadas por notas</p>
+              <table className="inf-tabla estad bandas">
+                <thead>
+                  <tr><th className="izq" rowSpan={2}>Calificación</th>{ms.map(m => <th key={m.grupo.id} colSpan={2}>{m.grupo.nombre}</th>)}{ms.length > 1 && <th colSpan={2} className="ce">Total</th>}</tr>
+                  <tr>{ms.flatMap(m => [<th key={m.grupo.id + "n"}>Nº</th>, <th key={m.grupo.id + "p"}>%</th>])}{ms.length > 1 && [<th key="tn" className="ce">Nº</th>, <th key="tp" className="ce">%</th>]}</tr>
+                </thead>
+                <tbody>
+                  {BANDAS.map(b => (
+                    <tr key={b.k}>
+                      <td className="izq"><b>{b.nombre}</b> <small className="en-linea">({b.rango})</small></td>
+                      {ms.flatMap(m => { const st = estadisticas(m, p), n = st.bandas[b.k]; return [<td key={m.grupo.id + "n"}>{n}</td>, <td key={m.grupo.id + "p"} className="pct-celda">{st.evaluados ? `${fmt(n / st.evaluados * 100, 1).replace(/,0$/, "")} %` : "—"}</td>]; })}
+                      {ms.length > 1 && [<td key="tn" className="ce">{tot.bandas[b.k]}</td>, <td key="tp" className="ce">{tot.evaluados ? `${fmt(tot.bandas[b.k] / tot.evaluados * 100, 1).replace(/,0$/, "")} %` : "—"}</td>]}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {nota && <p className="inf-nota"><b>Nota:</b> {nota}</p>}
+            </div>
+          );
+        })}
+        <p className="inf-leyenda">Aprobados, suspensos y tramos sobre la nota de boletín. Notas medias sobre la nota real con decimales{p !== "final" ? "; «aporta» = media del contenido × su peso" : ""}. Solo cuentan los alumnos con nota.{ip === 0 ? "" : ""}</p>
+      </section>
+    );
+  });
+}
+
+/** Hoja «Análisis» del Excel con el mismo orden que el informe. */
+function hojaAnalisis(modelos, pers, notasCurso) {
+  const cursos = porCurso(modelos);
+  const r2 = v => (v == null ? null : Math.round(v * 100) / 100);
+  const pc = (n, t) => (t ? Math.round(n / t * 1000) / 10 : null);
+  const filas = [];
+  for (const p of pers) {
+    filas.push([`ANÁLISIS DE RESULTADOS · ${nombrePeriodoLargo(p).toUpperCase()}`], []);
+    filas.push(["RESULTADOS ACADÉMICOS GENERALES"], ["Grupo", "Nº alumnos evaluados", "Aprobados", "% aprobados", "Suspensos", "% suspensos", "Nota media"]);
+    for (const { curso, ms } of cursos) {
+      filas.push([curso.nombre]);
+      for (const m of ms) { const s = estadisticas(m, p); filas.push([m.grupo.nombre, s.evaluados, s.aprobados, pc(s.aprobados, s.evaluados), s.suspensos, pc(s.suspensos, s.evaluados), r2(s.mediaReal)]); }
+    }
+    filas.push([], ["NOTAS COMPARATIVAS POR CURSOS"]);
+    for (const { curso, ms } of cursos) {
+      const cols = columnasMedias(ms[0], p);
+      filas.push([], [curso.nombre], ["Notas medias"]);
+      filas.push(["Grupo", ...cols.map(c => (c.peso != null ? `${c.nombre} (${fmt(c.peso, 0)}%)` : c.nombre)), ...(p !== "final" ? cols.map(c => `Aporta ${c.nombre}`) : []), "Nota final"]);
+      for (const m of ms) {
+        const vs = cols.map(c => c.valor(m));
+        filas.push([m.grupo.nombre, ...vs.map(v => r2(v.media)), ...(p !== "final" ? vs.map(v => r2(v.aporta)) : []), r2(estadisticas(m, p).mediaReal)]);
+      }
+      filas.push(["Calificaciones agrupadas por notas"]);
+      filas.push(["Calificación", ...ms.flatMap(m => [`${m.grupo.nombre} Nº`, `${m.grupo.nombre} %`])]);
+      for (const b of BANDAS) filas.push([`${b.nombre} (${b.rango})`, ...ms.flatMap(m => { const s = estadisticas(m, p); return [s.bandas[b.k], pc(s.bandas[b.k], s.evaluados)]; })]);
+      const nota = notasCurso[`${curso.id}-${p}`];
+      if (nota) filas.push([`Nota: ${nota}`]);
+    }
+    filas.push([], []);
+  }
+  return filas;
 }

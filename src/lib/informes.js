@@ -62,28 +62,60 @@ export function modeloGrupo(d, periodos, periodoCriterios = "final") {
 /** Nota de un periodo de un alumno: { real, boletin, ajustada }. */
 export const notaPeriodo = (al, p) => (p === "final" ? al.n.final : al.n.porEval[p]);
 
-/** Estadísticas de un grupo en un periodo, sobre la nota de boletín. */
+/** Tramos de calificación (sobre la nota de boletín, entera), como los piden los centros. */
+export const BANDAS = [
+  { k: "md", nombre: "Muy deficiente", rango: "0, 1, 2", desde: 0 },
+  { k: "ins", nombre: "Insuficiente", rango: "3, 4", desde: 3 },
+  { k: "suf", nombre: "Suficiente", rango: "5", desde: 5 },
+  { k: "bien", nombre: "Bien", rango: "6", desde: 6 },
+  { k: "not", nombre: "Notable", rango: "7, 8", desde: 7 },
+  { k: "sob", nombre: "Sobresaliente", rango: "9, 10", desde: 9 },
+];
+const banda = n => [...BANDAS].reverse().find(b => n >= b.desde)?.k ?? "md";
+const bandasVacias = () => Object.fromEntries(BANDAS.map(b => [b.k, 0]));
+const media = v => { const x = v.filter(n => n != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+
+/** Estadísticas de un grupo en un periodo, sobre la nota de boletín (media real aparte). */
 export function estadisticas(m, p) {
   const notas = m.alumnos.map(al => notaPeriodo(al, p).boletin);
   const r = resumen(notas);
-  const bandas = { ins: 0, suf: 0, bien: 0, not: 0, sob: 0 };
-  for (const x of notas) {
-    if (x == null) continue;
-    if (x < 5) bandas.ins++; else if (x < 6) bandas.suf++; else if (x < 7) bandas.bien++; else if (x < 9) bandas.not++; else bandas.sob++;
-  }
-  return { total: m.alumnos.length, evaluados: r.n, media: r.media, aprobados: r.n - r.suspensos, suspensos: r.suspensos, pct: r.n ? (r.n - r.suspensos) / r.n * 100 : null, bandas };
+  const bandas = bandasVacias();
+  for (const x of notas) if (x != null) bandas[banda(x)]++;
+  const mediaReal = media(m.alumnos.map(al => notaPeriodo(al, p).real));
+  return { total: m.alumnos.length, evaluados: r.n, media: r.media, mediaReal, aprobados: r.n - r.suspensos, suspensos: r.suspensos, pct: r.n ? (r.n - r.suspensos) / r.n * 100 : null, bandas };
 }
 
 /** Suma de estadísticas de varios grupos (para el total de un curso). */
 export function sumarEstadisticas(lista) {
-  const t = { total: 0, evaluados: 0, aprobados: 0, suspensos: 0, suma: 0, bandas: { ins: 0, suf: 0, bien: 0, not: 0, sob: 0 } };
+  const t = { total: 0, evaluados: 0, aprobados: 0, suspensos: 0, suma: 0, sumaReal: 0, nReal: 0, bandas: bandasVacias() };
   for (const s of lista) {
     t.total += s.total; t.evaluados += s.evaluados; t.aprobados += s.aprobados; t.suspensos += s.suspensos;
     t.suma += (s.media ?? 0) * s.evaluados;
+    if (s.mediaReal != null) { t.sumaReal += s.mediaReal * s.evaluados; t.nReal += s.evaluados; }
     for (const k in t.bandas) t.bandas[k] += s.bandas[k];
   }
-  return { ...t, media: t.evaluados ? t.suma / t.evaluados : null, pct: t.evaluados ? t.aprobados / t.evaluados * 100 : null };
+  return { ...t, media: t.evaluados ? t.suma / t.evaluados : null, mediaReal: t.nReal ? t.sumaReal / t.nReal : null, pct: t.evaluados ? t.aprobados / t.evaluados * 100 : null };
 }
+
+/**
+ * Columnas de «Notas medias» de un curso en un periodo.
+ * Evaluación: la media de cada contenido (0-10) y lo que aporta a la nota (media × peso).
+ * Final: la media real de cada evaluación.
+ */
+export function columnasMedias(m, p) {
+  if (p === "final") return EVALS.map(e => ({ id: e, nombre: nombrePeriodo(e), peso: null, valor: mg => ({ media: media(mg.alumnos.map(al => al.n.porEval[e].real)), aporta: null }) }));
+  return m.contPorEval[p].map(c => ({
+    id: c.id, nombre: c.nombre, peso: Number(c.peso),
+    valor: mg => {
+      const notas = mg.alumnos.map(al => { const x = al.contenidos[p].find(y => y.c.id === c.id); return x && x.r.cuenta ? x.r.nota : null; });
+      const mm = media(notas);
+      return { media: mm, aporta: mm == null ? null : mm * Number(c.peso) / 100 };
+    },
+  }));
+}
+
+/** "28 (96,4 %)" */
+export const nPct = (n, total) => `${n} (${total ? fmt(n / total * 100, 1).replace(/,0$/, "") : "0"} %)`;
 
 /** Texto de los test físicos de un alumno: "Salto 167 → 6,50 · …". */
 export function textoPruebas(r) {
