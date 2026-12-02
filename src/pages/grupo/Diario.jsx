@@ -2,6 +2,8 @@ import { exentoMateria } from "../../lib/notasGrupo.js";
 import { useState } from "react";
 import { notaContenido, fmt } from "../../lib/calc.js";
 import { BotonBorrar, CampoEditable, NombreLista } from "../../components/ui.jsx";
+import { useFotos } from "../../lib/fotos.js";
+import { Avatar } from "../../components/Foto.jsx";
 
 export const CARAS = [[1, "😠"], [2, "🙁"], [3, "😐"], [4, "🙂"], [5, "😄"]];
 export const cara = v => CARAS.find(c => c[0] === Number(v))?.[1] || "";
@@ -16,6 +18,7 @@ export default function Diario({ g, cont }) {
   const todosAlumnos = g.d.alumnos;
   const alumnos = todosAlumnos.filter(a => !exentoMateria(a));
   const exentos = todosAlumnos.filter(exentoMateria);
+  const fotos = useFotos(todosAlumnos);
   const sesiones = todas.filter(s => s.contenido_id === cont.id);
   const [sid, setSid] = useState(() => sesiones[sesiones.length - 1]?.id || null);
   const [otraFecha, setOtraFecha] = useState("");
@@ -74,6 +77,7 @@ export default function Diario({ g, cont }) {
                 <div className={`fila-diario ${v == null && !exento ? "falta" : ""}`} key={a.id}>
                   <div className="quien">
                     <span className="num">{i + 1}</span>
+                    {fotos[a.id] && <Avatar alumno={a} url={fotos[a.id]} tam={28} />}
                     <span className="nombre"><NombreLista nombre={a.nombre} /></span>
                     <span className="resumen-diario">
                       {exento ? "Exento" : <>

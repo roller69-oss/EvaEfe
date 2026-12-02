@@ -5,6 +5,8 @@ import Diario from "./Diario.jsx";
 import ImportarNotas from "./ImportarNotas.jsx";
 import TestFisicos from "./TestFisicos.jsx";
 import { exentoMateria } from "../../lib/notasGrupo.js";
+import { useFotos } from "../../lib/fotos.js";
+import { Avatar, VisorFoto } from "../../components/Foto.jsx";
 import { colorDe, varColor } from "../../lib/colores.js";
 
 const ESTADOS = [["normal", "Normal"], ["compensatorio", "Trabajo"], ["exento", "Exento"], ["np", "NP"]];
@@ -32,6 +34,7 @@ export default function PonerNotas({ g }) {
   // Terminado = marcado a mano como finalizado, o exento (no tiene nada que hacer)
   const terminado = a => { const c = cal[a.id]?.[cont?.id]; return Boolean(c?.extra?.finalizado) || c?.estado === "exento"; };
   const activos = alumnos.filter(a => !exentoMateria(a));
+  const fotos = useFotos(alumnos);
   const exentos = alumnos.filter(exentoMateria);
   const progreso = useMemo(() => (cont ? activos.filter(terminado).length : 0), [alumnos, cal, cont]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = sinTildes(busqueda.trim());
@@ -106,7 +109,7 @@ export default function PonerNotas({ g }) {
           )}
           <div className="tarjetas-alumnos">
             {lista.map(a => (
-              <TarjetaAlumno key={a.id + cont.id} alumno={a} n={alumnos.indexOf(a) + 1} cont={cont}
+              <TarjetaAlumno key={a.id + cont.id} alumno={a} foto={fotos[a.id]} n={alumnos.indexOf(a) + 1} cont={cont}
                 calif={cal[a.id]?.[cont.id]} guardar={cambios => g.guardarCalif(a.id, cont.id, cambios)}
                 abierto={abierto === a.id} onAlternar={() => setAbierto(abierto === a.id ? null : a.id)}
                 finalizado={Boolean(cal[a.id]?.[cont.id]?.extra?.finalizado)} onFinalizar={v => finalizar(a, v)} />
@@ -123,7 +126,8 @@ export default function PonerNotas({ g }) {
 const sinTildes = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const ordenLista = nombre => { const i = nombre.lastIndexOf(","); return i < 0 ? nombre : nombre.slice(i + 1).trim() + " " + nombre.slice(0, i).trim(); };
 
-function TarjetaAlumno({ alumno, n, cont, calif, guardar, abierto, onAlternar, finalizado, onFinalizar }) {
+function TarjetaAlumno({ alumno, foto, n, cont, calif, guardar, abierto, onAlternar, finalizado, onFinalizar }) {
+  const [grande, setGrande] = useState(false);
   const estado = calif?.estado || "normal";
   const r = notaContenido(cont, calif);
   const max = Math.floor(Number(cont.escala_max) || 5);
@@ -162,6 +166,7 @@ function TarjetaAlumno({ alumno, n, cont, calif, guardar, abierto, onAlternar, f
       <div className={`tarjeta-plegada estado-${estado} ${finalizado ? "finalizada" : ""}`}>
         <button type="button" className="abrir-tarjeta" onClick={onAlternar} aria-expanded="false" aria-label={`Abrir ${alumno.nombre}`}>
           <span className="num">{n}</span>
+          {foto && <Avatar alumno={alumno} url={foto} tam={28} />}
           <span className="nombre"><NombreLista nombre={alumno.nombre} /></span>
           {aeCerrada === "pendiente" && <span className="punto pendiente" title="Vino, pendiente de evaluar" />}
           {aeCerrada === "falta" && <span className="punto falta" title="Faltó al examen" />}
@@ -182,6 +187,13 @@ function TarjetaAlumno({ alumno, n, cont, calif, guardar, abierto, onAlternar, f
         {chip}
         <span className="plegar" aria-hidden="true">▴</span>
       </header>
+      {foto && (
+        <div className="foto-en-tarjeta">
+          <Avatar alumno={alumno} url={foto} tam={64} onClick={() => setGrande(true)} />
+          <span className="small muted">Toca la foto para verla en grande</span>
+        </div>
+      )}
+      {grande && <VisorFoto alumno={alumno} url={foto} onCerrar={() => setGrande(false)} />}
       {alumno.observaciones && <p className="obs-alumno">{alumno.observaciones}</p>}
       {(() => {
         const ae = asistenciaExamen(cont, calif);

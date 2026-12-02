@@ -4,6 +4,8 @@ import { BotonBorrar, CampoEditable, TextoEditable } from "../../components/ui.j
 import { leerListado, nombresDeColumna, normalizar } from "../../lib/importar.js";
 import { SexoBotones } from "./TestFisicos.jsx";
 import { adivinarSexo } from "../../lib/sexoNombre.js";
+import { useFotos, subirFoto, quitarFoto, imagenesDe, alumnoDeArchivo } from "../../lib/fotos.js";
+import { Avatar, VisorFoto } from "../../components/Foto.jsx";
 
 export default function Alumnos({ g }) {
   const { alumnos, grupo } = g.d;
@@ -12,6 +14,34 @@ export default function Alumnos({ g }) {
   const [ok, setOk] = useState("");
   const [sugeridos, setSugeridos] = useState(() => new Set());
   const sinSexo = alumnos.filter(a => !a.sexo);
+  const fotos = useFotos(alumnos);
+  const [verFoto, setVerFoto] = useState(null); // id del alumno
+  const [subiendo, setSubiendo] = useState("");
+
+  const errorFoto = e => g.setError(/foto|bucket|not found|row-level/i.test(e?.message || "") ? "Falta ejecutar supabase/13_fotos.sql en Supabase." : mensajeError(e));
+
+  async function ponerFoto(al, archivo) {
+    if (!archivo) return;
+    try { setSubiendo(al.nombre); const v = await subirFoto(al, archivo); g.setAlumnos(as => as.map(a => (a.id === al.id ? { ...a, foto: v } : a))); }
+    catch (e) { errorFoto(e); } finally { setSubiendo(""); }
+  }
+
+  // Varias fotos o un ZIP: cada archivo va al alumno que tiene su nombre
+  async function subirVarias(archivos) {
+    try {
+      const imgs = await imagenesDe([...archivos]);
+      const pares = imgs.map(f => [f, alumnoDeArchivo(f.name, alumnos)]);
+      const sin = pares.filter(([, a]) => !a).map(([f]) => f.name);
+      let hechas = 0;
+      for (const [f, al] of pares.filter(([, a]) => a)) {
+        setSubiendo(`${hechas + 1} de ${pares.length - sin.length}: ${al.nombre}`);
+        const v = await subirFoto(al, f);
+        g.setAlumnos(as => as.map(a => (a.id === al.id ? { ...a, foto: v } : a)));
+        hechas++;
+      }
+      setOk(`${hechas} foto(s) asignadas.${sin.length ? ` Sin alumno con ese nombre: ${sin.join(", ")}.` : ""}`);
+    } catch (e) { errorFoto(e); } finally { setSubiendo(""); }
+  }
 
   // Marca chico/chica por el nombre solo a quien no lo tiene; los dudosos se quedan sin marcar
   async function adivinarTodos() {
@@ -61,6 +91,7 @@ export default function Alumnos({ g }) {
           {alumnos.map((a, i) => (
             <div className="alumno" key={a.id}>
               <span className="num">{i + 1}</span>
+              <Avatar alumno={a} url={fotos[a.id]} tam={38} onClick={() => setVerFoto(a.id)} />
               <TextoEditable valor={a.nombre} className="in texto-largo nombre-alumno" aria-label="Nombre" onGuardar={v => guardar(a, { nombre: v.replace(/\s+/g, " ").trim() || a.nombre })} />
               <CampoEditable valor={a.observaciones} className="in obs" placeholder="Observaciones" aria-label="Observaciones" onGuardar={v => guardar(a, { observaciones: v.trim() })} />
               <div className="sexo-con-aviso">
@@ -78,7 +109,33 @@ export default function Alumnos({ g }) {
         </div>
       </section>
 
+      {verFoto && (() => {
+        const a = alumnos.find(x => x.id === verFoto);
+        if (!a) return null;
+        return (
+          <VisorFoto alumno={a} url={fotos[a.id]} onCerrar={() => setVerFoto(null)}>
+            <label className="btn primario">
+              {a.foto ? "Cambiar foto" : "Poner foto"}
+              <input type="file" accept="image/*" hidden onChange={e => { ponerFoto(a, e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+            {a.foto && <button type="button" className="btn" onClick={async () => {
+              try { await quitarFoto(a); g.setAlumnos(as => as.map(x => (x.id === a.id ? { ...x, foto: null } : x))); } catch (e) { errorFoto(e); }
+            }}>Quitar foto</button>}
+            {subiendo && <p className="small muted" style={{ margin: 0 }}>Subiendo…</p>}
+          </VisorFoto>
+        );
+      })()}
+
       <div className="columna">
+        <section className="panel">
+          <h3>Fotos</h3>
+          <p className="small" style={{ margin: 0 }}>Elige varias fotos o un ZIP: cada una va al alumno cuyo nombre coincide con el del archivo («Apellidos, Nombre.jpg»). Para una sola, toca el círculo del alumno.</p>
+          <label className={`btn ${subiendo ? "" : "primario"}`} aria-disabled={Boolean(subiendo)}>
+            {subiendo ? `Subiendo ${subiendo}…` : "Subir fotos"}
+            <input type="file" accept="image/*,.zip" multiple hidden disabled={Boolean(subiendo)} onChange={e => { subirVarias(e.target.files || []); e.target.value = ""; }} />
+          </label>
+          <p className="pista" style={{ margin: 0 }}>Se guardan en un almacén privado de tu Supabase: solo tú puedes verlas. Se reducen antes de subirlas.</p>
+        </section>
         <Importar alumnos={alumnos} grupo={grupo} anadir={anadir} onHecho={t => setOk(t)} />
         <form className="panel" onSubmit={async e => { e.preventDefault(); if (nuevo.trim() && await anadir([nuevo.trim()])) setNuevo(""); }}>
           <h3>Añadir alumno</h3>

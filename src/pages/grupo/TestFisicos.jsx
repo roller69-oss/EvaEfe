@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { configTest, notaContenido, fmt } from "../../lib/calc.js";
 import { BAREMOS, PRUEBA } from "../../lib/baremos.js";
 import { CampoEditable, NombreLista, numero } from "../../components/ui.jsx";
+import { useFotos } from "../../lib/fotos.js";
+import { Avatar, VisorFoto } from "../../components/Foto.jsx";
 
 function leer(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function escribir(k, v) { try { localStorage.setItem(k, v); } catch { /* nada */ } }
@@ -25,6 +27,7 @@ export default function TestFisicos({ g, cont }) {
   const todosAlumnos = g.d.alumnos;
   const alumnos = todosAlumnos.filter(a => !exentoMateria(a));
   const exentos = todosAlumnos.filter(exentoMateria);
+  const fotos = useFotos(todosAlumnos);
   const cfg = configTest(cont);
   const [vista, setVista] = useState("prueba"); // prueba | tabla
   const [pid, setPid] = useState(() => leer("evaefe-prueba-" + cont.id));
@@ -94,6 +97,7 @@ export default function TestFisicos({ g, cont }) {
                 <div className={`fila-test ${abierto === a.id ? "abierta" : ""}`} key={a.id}>
                   <button type="button" className="quien" onClick={() => setAbierto(abierto === a.id ? null : a.id)} aria-expanded={abierto === a.id}>
                     <span className="num">{i + 1}</span>
+                    {fotos[a.id] && <Avatar alumno={a} url={fotos[a.id]} tam={30} />}
                     <span className="nombre"><NombreLista nombre={a.nombre} /></span>
                     <span className={`sexo-mini ${a.sexo ? "" : "falta"}`} title={a.sexo ? (a.sexo === "chica" ? "Chica" : "Chico") : "Sin indicar chico o chica"}>{a.sexo === "chica" ? "♀" : a.sexo === "chico" ? "♂" : "?"}</span>
                   </button>
@@ -112,7 +116,7 @@ export default function TestFisicos({ g, cont }) {
                   <span className={`nota-chip ${r.nota != null && r.nota < 5 ? "suspenso" : ""}`} title="Nota del test">
                     {exentoTodo ? "—" : r.nota == null ? "—" : fmt(r.nota)}{r.manual && "✎"}
                   </span>
-                  {abierto === a.id && <DetalleAlumno a={a} c={c} r={r} cfg={cfg} guardar={cambios => guardar(a, cambios)} ponerValor={(id, x) => ponerValor(a, id, x)} g={g} />}
+                  {abierto === a.id && <DetalleAlumno a={a} foto={fotos[a.id]} c={c} r={r} cfg={cfg} guardar={cambios => guardar(a, cambios)} ponerValor={(id, x) => ponerValor(a, id, x)} g={g} />}
                 </div>
               );
             })}
@@ -164,7 +168,8 @@ export default function TestFisicos({ g, cont }) {
 }
 
 /** Todas las pruebas de un alumno, con exentos, notas a mano y nota del test a mano. */
-function DetalleAlumno({ a, c, r, cfg, guardar, ponerValor, g }) {
+function DetalleAlumno({ a, foto, c, r, cfg, guardar, ponerValor, g }) {
+  const [grande, setGrande] = useState(false);
   const estado = c?.estado || "normal";
   const aj = c?.extra?.ajustes_prueba || {};
   const ponerAjuste = (id, x) => {
@@ -175,6 +180,13 @@ function DetalleAlumno({ a, c, r, cfg, guardar, ponerValor, g }) {
   const nota010 = (v, f) => { const x = numero(v); if (x == null || (x >= 0 && x <= 10)) f(x); };
   return (
     <div className="detalle-test">
+      {foto && (
+        <div className="foto-en-tarjeta">
+          <Avatar alumno={a} url={foto} tam={72} onClick={() => setGrande(true)} />
+          <span className="small muted">Toca la foto para verla en grande</span>
+        </div>
+      )}
+      {grande && <VisorFoto alumno={a} url={foto} onCerrar={() => setGrande(false)} />}
       {a.observaciones && <p className="obs-alumno">{a.observaciones}</p>}
       <div className="fila">
         <SexoBotones sexo={a.sexo} nombre={a.nombre} onCambiar={s => g.guardarAlumno(a.id, { sexo: s })} />
